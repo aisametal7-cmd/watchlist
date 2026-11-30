@@ -1,0 +1,3 @@
+watchlist_config.json
+*.json
+!package.json

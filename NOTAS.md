@@ -1,0 +1,24 @@
+# Notas del proyecto (para retomar el trabajo en cualquier sesión)
+
+App personal de seguimiento de activos en **un solo HTML** (`index.html`), sin servidor. Datos en `localStorage` del navegador.
+
+## Reglas
+- NUNCA subir al repositorio copias con datos reales (`watchlist_config.json`): están en `.gitignore`.
+- El repositorio es público (necesario para GitHub Pages gratuito). El código es visible; los datos no, porque viven en el navegador del usuario.
+
+## Estado (V11)
+- Watchlist con listas desplegables, ordenables (activos y listas), gráfico TradingView o gráfico propio (Yahoo) con periodo y vela, medida con Shift+clic.
+- Varias carteras; cada una con su tabla, su histórico de operaciones y su Evolución. Solo se muestran activos con acciones.
+- Alertas (una vez / cruce repetido), avisos en esquina que se cierran a los 8 s.
+- ISIN, ticker de Yahoo manual, enlaces de info, nombres editables, exportación a Excel, copia ⤓/⤒.
+
+## Pendiente / ideas acordadas
+1. Caché incremental de Evolución (IndexedDB, solo descargar lo nuevo; recarga completa de vez en cuando por splits).
+2. Dividir el código en varios archivos.
+3. Publicar con GitHub Pages; hacerla PWA (móvil/ordenador).
+4. Opcional: Firebase (plan Spark, gratis, sin tarjeta) para sincronizar entre dispositivos. Las Cloud Functions requieren plan de pago.
+5. Informes con Gemini (versión semiautomática: copiar petición y pegar respuesta; o clave gratuita de AI Studio).
+
+## Límites conocidos
+- Yahoo se consulta vía proxies gratuitos (pueden fallar). Fondos nuevos (p. ej. Silverway Apex, LU3256039929) aún no están en Yahoo.
+- Las alertas solo funcionan con la página abierta.

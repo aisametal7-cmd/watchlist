@@ -1,0 +1,1839 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi watchlist V11</title>
+<style>
+  :root { --bg:#131722; --panel:#1e222d; --line:#2a2e39; --txt:#d1d4dc; --acc:#2962ff; --up:#26a69a; --down:#ef5350; --mute:#8a8f9c; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font:14px system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; }
+  #app { display:flex; flex:1; min-height:0; }
+  #main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #bar { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:20; flex-wrap:wrap; }
+  #bar .title { font-weight:600; }
+  #chartwrap { flex:1; min-height:0; position:relative; }
+  #chart { width:100%; height:100%; }
+  #own { width:100%; height:100%; display:none; flex-direction:column; position:relative; }
+  #ownmain { flex:1; min-height:0; position:relative; user-select:none; }
+  #evochart { user-select:none; }
+  #ownrsi { height:26%; min-height:90px; border-top:1px solid var(--line); display:none; }
+  #legend { position:absolute; top:6px; left:8px; z-index:5; font-size:12px; pointer-events:none; text-shadow:0 0 4px #000; }
+  #legend span { margin-right:10px; white-space:nowrap; }
+  #note { padding:6px 12px; font-size:12px; color:#f0b429; display:none; background:#2a2412; }
+
+  .dd { position:relative; }
+  .dd > summary { list-style:none; cursor:pointer; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:6px 10px; }
+  .dd > summary::-webkit-details-marker { display:none; }
+  .dd .menu { position:absolute; top:34px; left:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; min-width:250px; box-shadow:0 6px 20px #0008; }
+  .dd .menu label { display:block; padding:5px 0; cursor:pointer; white-space:nowrap; }
+  .sw { display:inline-block; width:18px; height:4px; border-radius:2px; vertical-align:middle; margin:0 6px; }
+  .dd .hint { font-size:11px; color:var(--mute); margin-top:6px; white-space:normal; max-width:230px; }
+
+  #side { width:410px; background:var(--panel); border-left:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden; }
+  #side h2 { margin:0; padding:10px 12px; font-size:15px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  #add { display:flex; gap:6px; padding:8px 10px 4px; }
+  input[type=text], select { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:6px; min-width:0; }
+  #sym { flex:1; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:4px; padding:6px 10px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--mute); padding:2px 6px; }
+  button.ghost:hover { color:#fff; }
+  #list { flex:1; overflow:auto; }
+  details.grp > summary { list-style:none; cursor:pointer; padding:8px 12px; background:#252a37; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; font-weight:600; }
+  details.grp > summary::-webkit-details-marker { display:none; }
+  details.grp > summary .arrow::before { content:"▸ "; }
+  details.grp[open] > summary .arrow::before { content:"▾ "; }
+  .hdr, .item { display:grid; grid-template-columns:minmax(0,1fr) 84px 60px 62px 60px 24px; align-items:center; column-gap:4px; }
+  .hdr { padding:5px 8px 5px 12px; font-size:11px; color:var(--mute); border-top:1px solid var(--line); background:var(--panel); }
+  .hdr span:not(:first-child) { text-align:right; }
+  .item { padding:5px 4px 5px 12px; cursor:pointer; border-top:1px solid var(--line); user-select:none; font-variant-numeric:tabular-nums; }
+  .item:hover { background:#262b38; }
+  .item.active { background:#2a3350; box-shadow:inset 3px 0 0 var(--acc); }
+  .item .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .c { text-align:right; white-space:nowrap; }
+  .item .px { font-weight:600; }
+  .item .kb { padding:0 4px; font-size:16px; line-height:1; visibility:hidden; }
+  .item:hover .kb { visibility:visible; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#ff9800; margin-left:5px; vertical-align:middle; }
+  .up { color:var(--up); } .down { color:var(--down); } .warn { color:#f0b429; }
+  .gb { font-size:11px; font-weight:400; color:var(--mute); margin-right:6px; }
+  .dt { box-shadow:inset 0 2px 0 var(--acc); } .db { box-shadow:inset 0 -2px 0 var(--acc); }
+  #port tr.dt td { box-shadow:inset 0 2px 0 var(--acc); } #port tr.db td { box-shadow:inset 0 -2px 0 var(--acc); }
+  #port tr.drop td { background:#2a3350; }
+  #ctx { position:fixed; z-index:100; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:4px; box-shadow:0 6px 20px #0009; }
+  #ctx div { padding:7px 14px; cursor:pointer; white-space:nowrap; border-radius:4px; }
+  #ctx div:hover { background:#2a3350; }
+  .small { color:var(--mute); font-size:11px; padding:6px 12px; border-top:1px solid var(--line); }
+  .drop { outline:2px dashed var(--acc); outline-offset:-2px; }
+
+  #tabs { display:flex; gap:6px; align-items:center; padding:6px 10px; background:#171b26; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .tab { background:transparent; color:var(--mute); border:0; border-bottom:2px solid transparent; border-radius:4px; padding:6px 12px; }
+  .tab.on { color:#fff; background:var(--panel); border-bottom-color:var(--acc); }
+  .gsub { font-size:11px; font-weight:400; color:var(--mute); margin-left:14px; }
+
+  #port { display:none; flex:1; min-height:0; }
+  #portL { flex:1; min-width:0; overflow:auto; padding:0 8px 40px; }
+  #portSplit { width:7px; flex:none; cursor:col-resize; background:var(--line); touch-action:none; }
+  #portSplit:hover, #portSplit.drag { background:var(--acc); }
+  #portR .rh { display:flex; justify-content:space-between; align-items:center; }
+  #portR { width:450px; flex:none; border-left:1px solid var(--line); overflow:auto; background:var(--panel); padding-bottom:40px; }
+  #portR .rh { padding:10px 12px; font-weight:600; border-bottom:1px solid var(--line); }
+  #txform { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 10px; }
+  #txform .full { grid-column:1 / -1; display:flex; gap:6px; }
+  #txform input, #txform select { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:6px; min-width:0; color-scheme:dark; }
+  #port #txtable { min-width:0; }
+  #port #txtable th { background:#252a37; }
+  #port table { border-collapse:collapse; width:100%; min-width:1020px; font-size:13px; }
+  #port th { position:sticky; top:0; background:var(--panel); text-align:right; padding:8px; border-bottom:1px solid var(--line); font-weight:600; white-space:nowrap; z-index:3; }
+  #port th:first-child, #port td.sticky { text-align:left; position:sticky; left:0; z-index:2; }
+  #port th:first-child { z-index:4; }
+  #port td { padding:3px 8px; border-top:1px solid var(--line); }
+  #port td.n { text-align:right; white-space:nowrap; }
+  #port tr.grow td { background:#252a37; font-weight:600; cursor:pointer; }
+  #port tr.arow td.sticky { background:var(--bg); white-space:nowrap; }
+  #port tr.arow:hover td { background:#262b38; }
+  #port .arrow::before { content:"▸ "; }
+  #port .arrow.o::before { content:"▾ "; }
+  #port tfoot td { font-weight:700; border-top:2px solid var(--line); background:var(--panel); }
+  #port input.cell { width:96px; text-align:right; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:2px 6px; }
+  .mute { color:var(--mute); }
+
+  .ptools { padding:8px 4px 4px; }
+  #evo { display:none; flex:1; min-height:0; flex-direction:column; }
+  #evobar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+  #evochart { flex:1; min-height:0; position:relative; }
+  #evoinfo { padding:6px 12px; font-size:12px; color:var(--mute); line-height:1.5; }
+  #evoinfo b { color:var(--txt); }
+
+  .seg { display:inline-flex; gap:2px; align-items:center; }
+  .seg button { background:transparent; color:var(--mute); border:1px solid transparent; padding:4px 7px; font-size:12px; }
+  .seg button:hover { color:#fff; background:#262b38; }
+  .seg button.on { color:#fff; background:var(--acc); }
+  .lab { font-size:11px; color:var(--mute); margin-right:4px; }
+  .bgrp { display:inline-flex; align-items:center; white-space:nowrap; margin-left:6px; }
+  #bar .title, #curpl { white-space:nowrap; }
+  .msr { position:absolute; inset:0; pointer-events:none; z-index:6; overflow:hidden; }
+  .msr .mbox { position:absolute; border:1px dashed; }
+  .msr .mlab { position:absolute; padding:4px 9px; border-radius:4px; font-size:12px; line-height:1.4; color:#fff; white-space:nowrap; text-align:center; box-shadow:0 2px 8px #0008; }
+  .ovl { position:fixed; inset:0; background:#0009; z-index:200; display:flex; align-items:flex-start; justify-content:center; padding-top:7vh; }
+  .dlg { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 18px; width:min(580px, 94vw); max-height:86vh; overflow:auto; box-shadow:0 10px 40px #000a; }
+  .dlg h3 { margin:0 0 10px; font-size:16px; }
+  .dlg p { margin:6px 0; }
+  .dlg label { display:block; margin:10px 0 4px; color:var(--mute); font-size:12px; }
+  .dlg input[type=text], .dlg select { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:7px; }
+  .dlg .row { display:flex; gap:6px; align-items:center; }
+  .dlg .row.end { justify-content:flex-end; margin-top:14px; }
+  .dlg .opt { display:block; width:100%; text-align:left; background:var(--bg); color:var(--txt); border:1px solid var(--line); margin:4px 0; padding:8px 10px; }
+  .dlg .opt:hover { border-color:var(--acc); }
+  .dlg .opt small { color:var(--mute); display:block; }
+  .dlg table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+  .dlg td, .dlg th { padding:5px 6px; border-top:1px solid var(--line); text-align:left; }
+  #cartnav { display:none; flex:none; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .ctab { background:transparent; border:1px solid var(--line); border-radius:6px; padding:4px 12px; cursor:pointer; color:var(--txt); }
+  .ctab:hover { border-color:var(--mute); }
+  .ctab.on { border-color:var(--acc); background:#22305a; font-weight:600; }
+  #cartnav .sep { width:1px; align-self:stretch; background:var(--line); margin:0 4px; }
+  .toast { position:relative; overflow:hidden; animation:toastin .25s ease-out; transition:opacity .25s, transform .25s; }
+  .toast.out { opacity:0; transform:translateX(24px); }
+  .toast .bar { position:absolute; left:0; bottom:0; height:3px; width:100%; background:var(--acc); transform-origin:left; animation:toastbar 8s linear forwards; }
+  .toast.hold .bar { animation-play-state:paused; }
+  @keyframes toastbar { to { transform:scaleX(0); } }
+  @keyframes toastin { from { opacity:0; transform:translateX(24px); } }
+  #toasts { position:fixed; right:12px; bottom:12px; z-index:300; display:flex; flex-direction:column; gap:8px; max-width:340px; }
+  .toast { background:#2a3350; border:1px solid var(--acc); border-radius:8px; padding:10px 12px; box-shadow:0 6px 20px #000a; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
+  .toast .x { margin-left:auto; color:var(--mute); }
+
+  @media (max-width:760px) {
+    #app { flex-direction:column; }
+    #main { height:55%; flex:none; }
+    #side { width:100%; height:45%; border-left:0; border-top:1px solid var(--line); }
+    .item .kb { visibility:visible; }
+    #port { flex-direction:column; }
+    #portL { flex:none; height:55%; }
+    #portSplit { display:none; }
+    #portR { width:100% !important; height:45%; border-left:0; border-top:1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div id="tabs">
+  <button class="tab" id="tab-chart" onclick="setView('chart')">📈 Gráfico</button>
+  <button class="tab" id="tab-port" onclick="openCart()">💼 Carteras</button>
+  <button class="tab" id="alertsBtn" onclick="openAlerts()" title="Alertas de precio">🔔 Alertas<span id="alcount"></span></button>
+  <span style="flex:1"></span>
+  <button class="ghost" onclick="exportCfg()" title="Guardar copia de todo en un archivo (.json)">⤓ Guardar copia</button>
+  <button class="ghost" onclick="document.getElementById('imp').click()" title="Cargar una copia guardada">⤒ Cargar copia</button>
+  <input id="imp" type="file" accept=".json,application/json" style="display:none">
+</div>
+<div id="cartnav">
+  <span id="carttabs" style="display:inline-flex;gap:6px;flex-wrap:wrap"></span>
+  <button class="ghost" id="cart-add" title="Crear otra cartera">＋ Nueva cartera</button>
+  <button class="ghost" id="cart-ren" title="Cambiar el nombre de esta cartera">✎</button>
+  <button class="ghost" id="cart-del" title="Borrar esta cartera y sus operaciones">🗑</button>
+  <span class="sep"></span>
+  <span class="seg" id="cartsub"><button data-sub="port">📋 Tabla</button><button data-sub="evo">📊 Evolución</button></span>
+</div>
+<div id="app">
+  <div id="main">
+    <div id="bar">
+      <span class="title" id="curname">—</span><span id="curpl" style="font-size:13px"></span>
+      <details class="dd" id="dd">
+        <summary>Indicadores ▾</summary>
+        <div class="menu"><div id="indboxes"></div>
+          <div class="hint">En el gráfico «TradingView» las dos medias simples comparten color. En «Propio» cada línea tiene el suyo.</div>
+        </div>
+      </details>
+      <select id="mode" title="Tipo de gráfico">
+        <option value="tv">Gráfico: TradingView</option>
+        <option value="own">Gráfico: Propio (colores)</option>
+      </select>
+      <span class="bgrp"><span class="lab">Periodo</span><span class="seg" id="perbar"></span></span>
+      <span class="bgrp"><span class="lab">Vela</span><span class="seg" id="ivbar"></span></span>
+    </div>
+    <div id="note"></div>
+    <div id="chartwrap">
+      <div id="chart"></div>
+      <div id="own">
+        <div id="legend"></div>
+        <div id="ownmain"></div>
+        <div id="ownrsi"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="side">
+    <h2>📈 Watchlist V11 <button class="ghost" onclick="addGroup()" title="Nueva lista">+ lista</button></h2>
+    <div id="add">
+      <input id="sym" type="text" placeholder="NASDAQ:AAPL, ISIN, YF:ticker o enlace" autocapitalize="characters">
+      <select id="grpsel"></select>
+      <button onclick="addSym()">+</button>
+    </div>
+    <div class="small" style="border:0;padding-top:0">Escribe <code>BOLSA:TICKER</code>, un <b>ISIN</b>, <code>YF:ticker</code> de Yahoo o pega un <b>enlace</b> (Yahoo, Rankia…). Si el precio no carga, en «⋯» → <i>Ticker de Yahoo / enlace…</i>. Doble clic = abrir información.</div>
+    <div class="hdr"><span>Símbolo</span><span>Último</span><span>Var.%</span><span>P/G%</span><span>Ext</span><span></span></div>
+    <div id="list"></div>
+    <div class="small" id="status">—</div>
+  </div>
+</div>
+
+<div id="port">
+<div id="portL">
+  <div class="ptools"><button id="pw-show" class="ghost" style="display:none" title="Mostrar el histórico de operaciones">📜 Histórico</button> <button onclick="exportXlsx()" title="Descarga la tabla y las operaciones en un archivo .xlsx">⬇ Exportar a Excel</button></div>
+  <table>
+    <thead><tr>
+      <th>Activo</th><th>Precio (moneda gráfico)</th><th>Nº acciones</th><th>Precio €</th><th>Inversión €</th>
+      <th>Valor € (precio × nº)</th><th>% cartera</th><th>% P/G</th><th>P/G €</th><th>P/G realizada €</th><th>% día</th>
+    </tr></thead>
+    <tbody id="portbody"></tbody>
+    <tfoot id="portfoot"></tfoot>
+  </table>
+  <div class="small" style="border:0">Cada cartera tiene sus propias operaciones. Solo se muestran los activos con acciones en esta cartera: los que no tienen compras o ya se vendieron del todo no aparecen (sus P/G realizadas siguen sumando en el total). Nº de acciones e inversión se calculan solos con el histórico (coste medio). El precio en € usa el cambio de Yahoo a euros.
+  Las filas de cada lista muestran su total, su % de la cartera y su variación del día ponderada. Clic en una lista = plegar/desplegar. Doble clic en un activo = abrir en TradingView. Arrastra un activo por su nombre para reordenarlo o cambiarlo de lista.</div>
+</div>
+<div id="portSplit" title="Arrastra para ampliar o contraer el histórico · doble clic: ocultar / mostrar"></div>
+<div id="portR">
+  <div class="rh"><span>Histórico de operaciones</span><span><button class="ghost" id="pw-wide" title="Ampliar / volver al ancho normal">⤢</button><button class="ghost" id="pw-hide" title="Ocultar el histórico">✕</button></span></div>
+  <div id="txform">
+    <select id="tx-s" class="full" title="Activo (debe estar en alguna lista)"></select>
+    <input id="tx-d" type="date" title="Fecha">
+    <select id="tx-t"><option value="B">Compra</option><option value="S">Venta</option></select>
+    <input id="tx-n" type="text" inputmode="decimal" placeholder="Nº acciones">
+    <input id="tx-a" type="text" inputmode="decimal" placeholder="Importe total €">
+    <div class="full"><button id="tx-ok" onclick="saveTx()">+ Añadir operación</button><button id="tx-cancel" class="ghost" style="display:none" onclick="cancelTx()">cancelar</button></div>
+  </div>
+  <table id="txtable">
+    <thead><tr><th>Fecha</th><th>Activo</th><th>Tipo</th><th>Nº</th><th>Importe €</th><th>P/G real. €</th><th></th></tr></thead>
+    <tbody id="txbody"></tbody>
+  </table>
+  <div class="small" id="txnote" style="border:0"></div>
+</div>
+</div>
+
+<div id="evo">
+  <div id="evobar">
+    <select id="evo-mode" title="Tipo de gráfico">
+      <option value="candle">Velas (valor de la cartera)</option>
+      <option value="line">Línea (valor de la cartera)</option>
+      <option value="pl">P/G total en € (latente + realizada)</option>
+    </select>
+    <span class="bgrp"><span class="lab">Periodo</span><span class="seg" id="evoperbar"></span></span>
+    <span class="bgrp"><span class="lab">Vela</span><span class="seg" id="evoivbar"></span></span>
+    <span class="seg"><button id="evo-auto" class="on" title="Escala de precio automática (como la A de TradingView). Se desactiva sola si arrastras la escala; doble clic en la escala para volver a automática">A</button></span>
+    <button onclick="loadEvo(true)" title="Volver a descargar los precios y recalcular">↻ Recalcular</button>
+  </div>
+  <div id="evoinfo">—</div>
+  <div id="evochart"></div>
+</div>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+// ================= CONFIGURACIÓN =================
+const DEFAULT_GROUPS = [
+  { name:"EEUU",   open:true, items:["NASDAQ:AAPL","NASDAQ:MSFT"] },
+  { name:"España", open:true, items:["BME:SAN"] },
+  { name:"Cripto / Otros", open:true, items:["BINANCE:BTCUSDT","FX:EURUSD","TVC:GOLD"] }
+];
+// Colores por defecto de cada indicador (cámbialos si quieres)
+const INDICATORS = {
+  "Media móvil 50":      { color:"#ff9800", kind:"sma", n:50,  tv:{ id:"MASimple@tv-basicstudies", inputs:{ length:50 } } },
+  "Media móvil 200":     { color:"#e040fb", kind:"sma", n:200, tv:{ id:"MASimple@tv-basicstudies", inputs:{ length:200 } } },
+  "Media móvil exp. 50": { color:"#00e5ff", kind:"ema", n:50,  tv:{ id:"MAExp@tv-basicstudies",    inputs:{ length:50 } } },
+  "RSI 14":              { color:"#b39ddb", kind:"rsi", n:14,  tv:{ id:"RSI@tv-basicstudies",      inputs:{ length:14 } } },
+  "Volumen":             { color:"#78909c", kind:"vol",        tv:{ id:"Volume@tv-basicstudies" } }
+};
+const DEFAULT_ACTIVE = ["Media móvil 50","Media móvil 200","Media móvil exp. 50","RSI 14","Volumen"];
+const INTERVAL = "D";
+const REFRESH_MS = 60000;
+// =================================================
+
+// <pure>
+const tvOnly = s => s.startsWith("YF:") ? s : s.split("=")[0];
+
+function sma(d, n) {
+  const out = []; let s = 0;
+  for (let i = 0; i < d.length; i++) {
+    s += d[i].close; if (i >= n) s -= d[i-n].close;
+    if (i >= n - 1) out.push({ time:d[i].time, value:s / n });
+  }
+  return out;
+}
+function ema(d, n) {
+  const out = []; if (d.length < n) return out;
+  const k = 2 / (n + 1); let e = 0;
+  for (let i = 0; i < n; i++) e += d[i].close; e /= n;
+  out.push({ time:d[n-1].time, value:e });
+  for (let i = n; i < d.length; i++) { e = d[i].close * k + e * (1 - k); out.push({ time:d[i].time, value:e }); }
+  return out;
+}
+function rsi(d, n) {
+  const out = []; if (d.length <= n) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const c = d[i].close - d[i-1].close; if (c >= 0) g += c; else l -= c; }
+  g /= n; l /= n;
+  const f = (g, l) => l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  out.push({ time:d[n].time, value:f(g, l) });
+  for (let i = n + 1; i < d.length; i++) {
+    const c = d[i].close - d[i-1].close;
+    g = (g * (n - 1) + (c > 0 ? c : 0)) / n;
+    l = (l * (n - 1) + (c < 0 ? -c : 0)) / n;
+    out.push({ time:d[i].time, value:f(g, l) });
+  }
+  return out;
+}
+
+const STOCK_US = ["NASDAQ","NYSE","AMEX","NYSEARCA","BATS","ARCA","OTC"];
+const SUF = { BME:".MC", XETR:".DE", XETRA:".DE", FWB:".F", LSE:".L", MIL:".MI", EPA:".PA", SIX:".SW", TSX:".TO", TSXV:".V",
+              AMS:".AS", ASX:".AX", TSE:".T", NSE:".NS", BSE:".BO", OMXSTO:".ST", OMXCOP:".CO", OMXHEX:".HE", OSL:".OL",
+              WSE:".WA", BIST:".IS", BMV:".MX", BVMF:".SA", BCBA:".BA", SGX:".SI", KRX:".KS", TWSE:".TW" };
+const IDX = { GOLD:"GC=F", SILVER:"SI=F", XAUUSD:"GC=F", XAGUSD:"SI=F", USOIL:"CL=F", UKOIL:"BZ=F", NATGAS:"NG=F", COPPER:"HG=F",
+              SPX:"^GSPC", SPX500:"^GSPC", US500:"^GSPC", DJI:"^DJI", US30:"^DJI", NDQ:"^IXIC", IXIC:"^IXIC", NAS100:"^NDX", NDX:"^NDX",
+              US100:"^NDX", DXY:"DX-Y.NYB", IBEX35:"^IBEX", ES35:"^IBEX", VIX:"^VIX", DAX:"^GDAXI", GER40:"^GDAXI", DEU40:"^GDAXI",
+              CAC40:"^FCHI", FRA40:"^FCHI", UK100:"^FTSE", UKX:"^FTSE", NI225:"^N225", JP225:"^N225", HSI:"^HSI", US10Y:"^TNX", US02Y:"^IRX" };
+const CRYPTO_EX = ["BINANCE","COINBASE","BITSTAMP","KRAKEN","BITFINEX","BYBIT","CRYPTO","OKX","KUCOIN"];
+const FX_EX = ["FX","OANDA","FX_IDC","FOREXCOM","FXCM","PEPPERSTONE","EIGHTCAP"];
+
+// Devuelve los tickers de Yahoo que se probarán, por orden
+function yahooCandidates(tv, ov) {
+  if (ov && ov[tv]) return [ov[tv]];
+  if (tv.startsWith("YF:")) return [tv.slice(3)];
+  if (tv.startsWith("LINK:")) return [];
+  const [ex, t0] = tv.split(":"); const t = (t0 || ex).toUpperCase();
+  if (!t0) return [t];
+  const E = ex.toUpperCase();
+  if (STOCK_US.includes(E)) return [t.replace(".", "-")];
+  if (E === "EURONEXT") return [".PA", ".AS", ".BR", ".LS"].map(s => t + s);
+  if (E === "HKEX") return [t.padStart(4, "0") + ".HK"];
+  if (SUF[E]) return [t + SUF[E]];
+  if (IDX[t]) return [IDX[t]];
+  if (CRYPTO_EX.includes(E)) {
+    const m = t.match(/^(.*?)(USDT|USDC|USD|EUR)$/);
+    return [m ? m[1] + "-" + (m[2] === "EUR" ? "EUR" : "USD") : t];
+  }
+  if (FX_EX.includes(E)) return [t + "=X"];
+  return [t];
+}
+
+// ISIN: formato + dígito de control (Luhn sobre las letras convertidas a números)
+const isinLike = s => /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(s);
+function isinOk(s) {
+  if (!isinLike(s)) return false;
+  let str = ""; for (const ch of s) str += /[0-9]/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
+  let sum = 0, dbl = false;
+  for (let i = str.length - 1; i >= 0; i--) { let d = +str[i]; if (dbl) { d *= 2; if (d > 9) d -= 9; } sum += d; dbl = !dbl; }
+  return sum % 10 === 0;
+}
+function isinInText(t) {
+  const m = String(t).toUpperCase().match(/(?:^|[^A-Z0-9])([A-Z]{2}[A-Z0-9]{9}[0-9])(?![A-Z0-9])/);
+  return m && isinOk(m[1]) ? m[1] : null;
+}
+// Ticker de Yahoo a partir de un ticker suelto o de un enlace de Yahoo Finance
+function parseYahooInput(t) {
+  t = String(t || "").trim(); if (!t) return null;
+  const m = t.match(/finance\.yahoo\.[a-z.]+\/(?:quote|chart)\/([^/?#\s]+)/i);
+  if (m) { try { return decodeURIComponent(m[1]).toUpperCase(); } catch(e) { return m[1].toUpperCase(); } }
+  if (/^https?:\/\//i.test(t)) return null;
+  return t.toUpperCase().replace(/\s+/g, "");
+}
+function safeUrl(u) {
+  u = String(u || "").trim(); if (!u) return null;
+  if (/^https?:\/\//i.test(u)) return u;
+  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u) ? "https://" + u : null;
+}
+
+// Periodos (barra superior) y duración de vela. maxDays = lo máximo que da Yahoo con esa vela.
+const IV = { "1m":{ y:"1m", sec:60, tv:"1", maxDays:6 }, "5m":{ y:"5m", sec:300, tv:"5", maxDays:58 }, "15m":{ y:"15m", sec:900, tv:"15", maxDays:58 },
+  "30m":{ y:"30m", sec:1800, tv:"30", maxDays:58 }, "1h":{ y:"60m", sec:3600, tv:"60", maxDays:720 },
+  "1D":{ y:"1d", sec:86400, tv:"D" }, "1W":{ y:"1wk", sec:604800, tv:"W" }, "1M":{ y:"1mo", sec:2592000, tv:"M" } };
+const IVL = { "1m":"1min", "5m":"5min", "15m":"15min", "30m":"30min", "1h":"1h", "1D":"1d", "1W":"1sem", "1M":"1mes" };
+const PERIODS = { FULL:{ tv:"ALL" }, "1Y":{ days:365, tv:"12M" }, YTD:{ tv:"YTD" }, "6M":{ days:182, tv:"6M" }, "3M":{ days:91, tv:"3M" },
+  "1M":{ days:30, tv:"1M" }, S:{ days:7, tv:"5D" }, D:{ tv:"1D" } };
+const PERIOD_IV = { FULL:"1W", "1Y":"1D", YTD:"1D", "6M":"1D", "3M":"1D", "1M":"1h", S:"30m", D:"5m" };
+const PERIOD_TIP = { FULL:"Todo el histórico", "1Y":"Último año", YTD:"Desde el 1 de enero", "6M":"Últimos 6 meses", "3M":"Últimos 3 meses",
+  "1M":"Último mes", S:"Última semana", D:"Último día de mercado" };
+
+// Qué pedir a Yahoo: solo el periodo + las velas extra que necesitan las medias (warmBars) para salir bien desde el primer día
+function planFetch(pk, ik, nowSec, warmBars) {
+  const iv = IV[ik], d = new Date(nowSec * 1000);
+  const warmDays = !warmBars ? 0 : iv.sec >= 604800 ? Math.ceil(warmBars * iv.sec / 86400)
+                 : iv.sec >= 86400 ? Math.ceil(warmBars * 1.45) : Math.ceil(warmBars * iv.sec / 16700) + 1;
+  let spanDays = null;
+  if (pk === "YTD") spanDays = Math.ceil((nowSec - Date.UTC(d.getUTCFullYear(), 0, 1) / 1000) / 86400) + 3;
+  else if (pk === "D") spanDays = 5;
+  else if (pk !== "FULL") spanDays = PERIODS[pk].days + 3;
+  const short = !!(iv.maxDays && (spanDays == null || spanDays > iv.maxDays));
+  if (spanDays == null && !iv.maxDays) return { qs:`range=max&interval=${iv.y}`, short:false, maxDays:null };
+  let want = spanDays == null ? Infinity : spanDays + warmDays;
+  if (iv.maxDays && want > iv.maxDays) want = iv.maxDays;
+  return { qs:`period1=${Math.floor(nowSec - want * 86400)}&period2=${nowSec + 86400}&interval=${iv.y}`, short, maxDays:iv.maxDays || null, days:want };
+}
+// Desde qué instante (hora local del mercado, en segundos) se muestra el periodo, contando desde la última vela
+function periodCutoff(pk, lastTs) {
+  if (pk === "FULL") return 0;
+  const d = new Date(lastTs * 1000);
+  if (pk === "D") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000;
+  if (pk === "YTD") return Date.UTC(d.getUTCFullYear(), 0, 1) / 1000;
+  return lastTs - PERIODS[pk].days * 86400;
+}
+// Velas de una respuesta de Yahoo. Fondos: solo hay cierre, el resto se rellena con él.
+function barsFromResult(r, ik) {
+  const ts = r.timestamp || [], q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {}, off = (r.meta && r.meta.gmtoffset) || 0;
+  const daily = IV[ik].sec >= 86400, map = new Map();
+  for (let i = 0; i < ts.length; i++) {
+    const c = q.close && q.close[i]; if (c == null) continue;
+    const loc = ts[i] + off, time = daily ? new Date(loc * 1000).toISOString().slice(0, 10) : loc;
+    map.set(time, { time, tsl: daily ? Date.parse(time + "T00:00:00Z") / 1000 : loc,
+      open:q.open && q.open[i] != null ? q.open[i] : c, high:q.high && q.high[i] != null ? q.high[i] : c, low:q.low && q.low[i] != null ? q.low[i] : c,
+      close:c, volume:(q.volume && q.volume[i]) || 0 });
+  }
+  return [...map.values()].sort((a, b) => a.tsl - b.tsl);
+}
+
+// Herramienta de medida (Shift + clic): % y € de diferencia, nº de velas y tiempo entre dos puntos
+function tsAt(data, idx) {
+  const n = data.length; if (!n) return 0;
+  const i = Math.round(idx);
+  if (i >= 0 && i < n) return data[i].tsl;
+  const step = n > 1 ? (data[n - 1].tsl - data[0].tsl) / (n - 1) : 0;
+  return i < 0 ? data[0].tsl + i * step : data[n - 1].tsl + (i - (n - 1)) * step;
+}
+function measureCalc(a, b, data) {
+  const ia = Math.round(a.logical), ib = Math.round(b.logical), diff = b.price - a.price;
+  return { diff, pct: a.price ? diff / Math.abs(a.price) * 100 : null, bars: Math.abs(ib - ia), span: Math.abs(tsAt(data, ib) - tsAt(data, ia)) };
+}
+function fmtSpan(sec) {
+  sec = Math.round(sec);
+  if (sec < 60) return "0m";
+  const m = Math.round(sec / 60), h = Math.floor(sec / 3600), d = Math.floor(sec / 86400);
+  if (sec < 3600) return m + "m";
+  if (sec < 86400) return h + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  if (d < 60) { const hh = Math.floor((sec - d * 86400) / 3600); return d + "d" + (hh ? " " + hh + "h" : ""); }
+  if (d < 730) return "~" + Math.round(d / 30.4) + " meses";
+  return "~" + (d / 365).toFixed(1).replace(".", ",") + " años";
+}
+
+// Alertas de precio: devuelve las que acaban de saltar (y las marca como no activas)
+function evalAlerts(alerts, quotes, now) {
+  const fired = [];
+  alerts.forEach(a => {
+    if (!a.on) return;
+    const q = quotes[a.s]; if (!q || !Number.isFinite(q.price)) return;
+    const side = q.price >= a.price ? "above" : "below";
+    if (a.rep || a.dir === "cross") {
+      // cruce del nivel: salta cada vez que el precio pasa de un lado al otro (en el sentido elegido); "rep" = hasta que se cancele
+      const prev = a.side; a.side = side;
+      if (prev && prev !== side && (a.dir === "cross" || a.dir === side)) {
+        a.firedAt = now; a.firedPrice = q.price; a.n = (a.n || 0) + 1;
+        if (!a.rep) a.on = false;
+        fired.push(a);
+      }
+      return;
+    }
+    if (a.dir === "above" ? q.price >= a.price : q.price <= a.price) { a.on = false; a.firedAt = now; a.firedPrice = q.price; fired.push(a); }
+  });
+  return fired;
+}
+
+// Evolución: periodos y duración de vela (solo hay datos diarios: la vela semanal/mensual se forma agrupando días)
+const EVO_PERIODS = { FULL:{}, "1Y":{ days:365 }, YTD:{}, "6M":{ days:182 }, "3M":{ days:91 }, "1M":{ days:30 }, S:{ days:7 } };
+const EVO_TIP = { FULL:"Desde la primera operación", "1Y":"Último año", YTD:"Desde el 1 de enero", "6M":"Últimos 6 meses", "3M":"Últimos 3 meses", "1M":"Último mes", S:"Última semana" };
+const EVO_IV = { "1D":"1 día", "1W":"1 sem", "1M":"1 mes" };
+const EVO_DEF_IV = { FULL:"1W", "1Y":"1D", YTD:"1D", "6M":"1D", "3M":"1D", "1M":"1D", S:"1D" };
+// Fecha (AAAA-MM-DD) desde la que se muestra el periodo; "" = desde el principio
+function evoCutoff(pk, nowSec) {
+  if (pk === "FULL" || !EVO_PERIODS[pk]) return "";
+  if (pk === "YTD") return new Date(nowSec * 1000).getUTCFullYear() + "-01-01";
+  return new Date((nowSec - EVO_PERIODS[pk].days * 86400) * 1000).toISOString().slice(0, 10);
+}
+function bucketKey(d, iv) {
+  if (iv === "1M") return d.slice(0, 7);
+  if (iv === "1W") { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return x.toISOString().slice(0, 10); }
+  return d;
+}
+// Agrupa la serie diaria en velas de 1 semana / 1 mes (valor: abre el primero, máx, mín, cierra el último; coste y P/G: el último)
+function aggEvo(D, iv) {
+  if (iv !== "1W" && iv !== "1M") return D;
+  const first = new Map();
+  D.cost.forEach(x => { const k = bucketKey(x.time, iv); if (!first.has(k)) first.set(k, x.time); });
+  const lastOf = arr => { const m = new Map(); arr.forEach(x => m.set(bucketKey(x.time, iv), { time:first.get(bucketKey(x.time, iv)), value:x.value })); return [...m.values()]; };
+  const cm = new Map();
+  D.candles.forEach(c => {
+    const k = bucketKey(c.time, iv), g = cm.get(k);
+    if (!g) cm.set(k, { time:first.get(k) || c.time, open:c.open, high:c.high, low:c.low, close:c.close });
+    else { g.high = Math.max(g.high, c.high); g.low = Math.min(g.low, c.low); g.close = c.close; }
+  });
+  return { ...D, candles:[...cm.values()], cost:lastOf(D.cost), pl:lastOf(D.pl) };
+}
+
+// Serie histórica de la cartera: valor (OHLC aproximado), coste invertido y P/G total, día a día
+function buildSeries(txs, bars, curOf, fxS, dates, start) {
+  const ord = txs.filter(x => x.n > 0 && x.a >= 0 && x.d).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id);
+  const maps = {}, fmaps = {};
+  for (const s in bars) maps[s] = new Map(bars[s].map(b => [b.time, b]));
+  for (const c in fxS) fmaps[c] = new Map(fxS[c].map(b => [b.time, b.close]));
+  const last = {}, fxLast = {}, st = {}, missing = new Set();
+  let ti = 0, cumBuy = 0, cumSell = 0;
+  const candles = [], cost = [], pl = [];
+  for (const t of dates) {
+    for (const s in maps) { const b = maps[s].get(t); if (b) last[s] = b; }
+    for (const c in fmaps) { const f = fmaps[c].get(t); if (f) fxLast[c] = f; }
+    while (ti < ord.length && ord[ti].d <= t) {
+      const x = ord[ti++], S = st[x.s] || (st[x.s] = { sh:0, cost:0 });
+      if (x.t === "B") { S.sh += x.n; S.cost += x.a; cumBuy += x.a; }
+      else if (x.n <= S.sh + 1e-9) { const basis = S.cost / S.sh * x.n; S.sh -= x.n; S.cost -= basis; cumSell += x.a; }
+    }
+    if (t < start) continue;
+    let O = 0, H = 0, L = 0, C = 0, held = 0, costSum = 0;
+    for (const s in st) {
+      const S = st[s]; if (S.sh <= 1e-9) continue;
+      costSum += S.cost;
+      const b = last[s]; if (!b) { missing.add(s); continue; }
+      let cur = curOf[s] || "EUR", k = 1;
+      if (cur === "GBp" || cur === "GBX") { k = 0.01; cur = "GBP"; }
+      if (cur !== "EUR") { const r = fxLast[cur]; if (!r) { missing.add(s); continue; } k /= r; }
+      const ex = b.time === t;               // si ese día no hay barra (festivo), se mantiene el último cierre
+      O += S.sh * (ex ? b.open : b.close) * k; H += S.sh * (ex ? b.high : b.close) * k;
+      L += S.sh * (ex ? b.low : b.close) * k;  C += S.sh * b.close * k; held++;
+    }
+    if (held) candles.push({ time:t, open:O, high:H, low:L, close:C });
+    cost.push({ time:t, value:costSum });
+    pl.push({ time:t, value:C + cumSell - cumBuy });
+  }
+  return { candles, cost, pl, missing: [...missing] };
+}
+
+// Mini generador de .xlsx (zip sin comprimir) para no depender de librerías externas
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const le = (n, v) => { const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = (v >>> (8 * i)) & 255; return a; };
+  const cat = (...arr) => { const l = arr.reduce((s, a) => s + a.length, 0), o = new Uint8Array(l); let p = 0; arr.forEach(a => { o.set(a, p); p += a.length; }); return o; };
+  files.forEach(f => {
+    const nm = enc.encode(f.name), d = f.data, crc = crc32(d);
+    const lh = cat(le(4, 0x04034b50), le(2, 20), le(2, 0x0800), le(2, 0), le(2, 0), le(2, 33), le(4, crc), le(4, d.length), le(4, d.length), le(2, nm.length), le(2, 0), nm);
+    central.push(cat(le(4, 0x02014b50), le(2, 20), le(2, 20), le(2, 0x0800), le(2, 0), le(2, 0), le(2, 33), le(4, crc), le(4, d.length), le(4, d.length),
+      le(2, nm.length), le(2, 0), le(2, 0), le(2, 0), le(2, 0), le(4, 0), le(4, off), nm));
+    parts.push(lh, d); off += lh.length + d.length;
+  });
+  const cd = cat(...central);
+  return cat(...parts, cd, le(4, 0x06054b50), le(2, 0), le(2, 0), le(2, files.length), le(2, files.length), le(4, cd.length), le(4, off), le(2, 0));
+}
+const xmlEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+function colName(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+// sheets: [{ name, widths:[..], rows:[ [ {v, b} | null ... ] ... ] }]  (v: número o texto; b: negrita)
+function xlsxBuild(sheets) {
+  const enc = new TextEncoder(), NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', HD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const files = [
+    ["[Content_Types].xml", HD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") + '</Types>'],
+    ["_rels/.rels", HD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ["xl/workbook.xml", HD + `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>` +
+      sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + '</sheets></workbook>'],
+    ["xl/_rels/workbook.xml.rels", HD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+      `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", HD + `<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']
+  ];
+  sheets.forEach((s, i) => {
+    const rows = s.rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((c, ci) => {
+      if (!c || c.v == null || c.v === "") return "";
+      const ref = colName(ci) + (ri + 1);
+      return typeof c.v === "number" && isFinite(c.v)
+        ? `<c r="${ref}" s="${c.b ? 3 : 2}"><v>${c.v}</v></c>`
+        : `<c r="${ref}" t="inlineStr" s="${c.b ? 1 : 0}"><is><t xml:space="preserve">${xmlEsc(c.v)}</t></is></c>`;
+    }).join("") + '</row>').join("");
+    const cols = (s.widths || []).map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join("");
+    files.push([`xl/worksheets/sheet${i + 1}.xml`, HD + `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+      (cols ? `<cols>${cols}</cols>` : "") + `<sheetData>${rows}</sheetData></worksheet>`]);
+  });
+  return zipStore(files.map(([name, text]) => ({ name, data: enc.encode(text) })));
+}
+// </pure>
+
+// ---------- Guardado (localStorage + exportar/importar) ----------
+let storageOK = true;
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) { storageOK = false; } };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let groups  = load("wl_groups", DEFAULT_GROUPS);
+if (!Array.isArray(groups)) groups = DEFAULT_GROUPS;
+groups.forEach(g => { if (!Array.isArray(g.items)) g.items = []; });
+let active  = load("wl_ind2", DEFAULT_ACTIVE).filter(n => INDICATORS[n]);
+let yahooOv = load("wl_yahoo", {});
+let mode    = load("wl_mode", "tv");
+let current = load("wl_cur", groups[0]?.items[0]);
+let quotes  = load("wl_quotes", {});
+let errors  = {};
+let pos     = load("wl_pos", {});      // { "NASDAQ:AAPL": { sh: 10, inv: 1500 } }
+let view    = load("wl_view", "chart");
+let txs     = load("wl_tx", []);          // [{ id, s, d:"2026-11-24", t:"B"|"S", n, a }]
+if (!Array.isArray(txs)) txs = [];
+let carteras = load("wl_carts", [{ id:1, name:"Cartera 1" }]);
+if (!Array.isArray(carteras) || !carteras.length) carteras = [{ id:1, name:"Cartera 1" }];
+let curCart = load("wl_cart", carteras[0].id); if (!carteras.some(c => c.id === curCart)) curCart = carteras[0].id;
+let lastSub = load("wl_sub", "port"); if (lastSub !== "evo") lastSub = "port";
+const cartOf = x => carteras.some(c => c.id === x.p) ? x.p : carteras[0].id;      // operaciones antiguas (sin cartera) → la primera
+const ctxs = () => txs.filter(x => cartOf(x) === curCart);
+const myPos = () => pos[curCart] || (pos[curCart] = {});
+function normCarteras() {
+  txs.forEach(x => { x.p = cartOf(x); });
+  if (Object.values(pos).some(v => v && typeof v === "object" && ("sh" in v || "inv" in v))) pos = { [carteras[0].id]: pos };   // datos manuales antiguos → 1ª cartera
+}
+normCarteras();
+let TXC     = { per:{}, rowRes:{}, total:0, state:{} };
+let txEdit  = null;
+let labels  = load("wl_lbl", {});          // nombre a mostrar (fondos por ISIN)
+let alerts  = load("wl_alerts", []);       // [{ id, s, dir:"above"|"below", price, on, firedAt, firedPrice }]
+if (!Array.isArray(alerts)) alerts = [];
+let infoLinks = load("wl_links", {});      // enlace de información por activo (Rankia, Morningstar...)
+let period  = load("wl_per", "1Y"); if (!PERIODS[period]) period = "1Y";
+let ivKey   = load("wl_iv", PERIOD_IV[period]); if (!IV[ivKey]) ivKey = PERIOD_IV[period];
+let evoPer  = load("wl_evoper", "FULL"); if (!EVO_PERIODS[evoPer]) evoPer = "FULL";
+let evoIv   = load("wl_evoiv", EVO_DEF_IV[evoPer]); if (!EVO_IV[evoIv]) evoIv = EVO_DEF_IV[evoPer];
+let chartSrc = load("wl_src", {});         // { símbolo: "yahoo" } = gráfico de Yahoo en vez de TradingView
+
+function saveAll() {
+  save("wl_pos", pos); save("wl_carts", carteras); save("wl_cart", curCart); save("wl_sub", lastSub); save("wl_view", view); save("wl_tx", txs); save("wl_lbl", labels); save("wl_src", chartSrc);
+  save("wl_alerts", alerts); save("wl_links", infoLinks); save("wl_per", period); save("wl_iv", ivKey); save("wl_evoper", evoPer); save("wl_evoiv", evoIv); save("wl_portw", typeof portW === "number" ? portW : 450);
+  save("wl_groups", groups); save("wl_ind2", active); save("wl_yahoo", yahooOv);
+  save("wl_mode", mode); save("wl_cur", current);
+}
+function exportCfg() {
+  const data = { version:11, carteras, curCart, groups, active, yahooOv, mode, current, pos, txs, labels, chartSrc, alerts, infoLinks, period, ivKey, evoPer, evoIv, portW };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type:"application/json" }));
+  a.download = "watchlist_config.json"; a.click();
+}
+document.getElementById("imp").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!Array.isArray(d.groups)) throw new Error("formato");
+      groups = d.groups; groups.forEach(g => { if (!Array.isArray(g.items)) g.items = []; });
+      active = (d.active || DEFAULT_ACTIVE).filter(n => INDICATORS[n]);
+      yahooOv = d.yahooOv || {}; mode = d.mode || "tv"; current = d.current || groups[0]?.items[0]; pos = d.pos || {}; txs = Array.isArray(d.txs) ? d.txs : []; labels = d.labels || {}; chartSrc = d.chartSrc || {};
+      alerts = Array.isArray(d.alerts) ? d.alerts : []; infoLinks = d.infoLinks || {};
+      carteras = Array.isArray(d.carteras) && d.carteras.length ? d.carteras : [{ id:1, name:"Cartera 1" }];
+      curCart = carteras.some(c => c.id === d.curCart) ? d.curCart : carteras[0].id; normCarteras();
+      period = PERIODS[d.period] ? d.period : "1Y"; ivKey = IV[d.ivKey] ? d.ivKey : PERIOD_IV[period];
+      portW = typeof d.portW === "number" && d.portW >= 0 ? d.portW : 450; evoPer = EVO_PERIODS[d.evoPer] ? d.evoPer : "FULL"; evoIv = EVO_IV[d.evoIv] ? d.evoIv : EVO_DEF_IV[evoPer];
+      saveAll(); initUI(); refreshQuotes();
+    } catch(err) { uiAlert("No se pudo leer el archivo: " + err.message); }
+    e.target.value = "";
+  };
+  r.readAsText(f);
+});
+
+// ---------- Datos: proxies CORS gratuitos para Yahoo ----------
+const LOCAL = /^https?:$/.test(location.protocol) && ["localhost", "127.0.0.1"].includes(location.hostname);
+const SCAN_URL = "https://scanner.tradingview.com/global/scan";
+const PROXIES = [
+  ...(LOCAL ? [u => "/proxy?url=" + encodeURIComponent(u)] : []),
+  u => u,
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)
+];
+let proxyIdx = 0;
+async function fetchJson(url) {
+  let lastErr;
+  for (let k = 0; k < PROXIES.length; k++) {
+    const i = (proxyIdx + k) % PROXIES.length, ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(PROXIES[i](url), { signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); proxyIdx = i; return j;
+    } catch(e) { lastErr = e && e.name === "AbortError" ? new Error("tiempo agotado") : e; }
+    finally { clearTimeout(tm); }
+  }
+  throw new Error("sin conexión con Yahoo (" + (lastErr && lastErr.message || "red") + ")");
+}
+async function yahooChart(sym, qs) {
+  let lastErr;
+  for (const host of ["query1", "query2"]) {
+    try {
+      const j = await fetchJson(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?${qs}`);
+      const res = j.chart && j.chart.result && j.chart.result[0];
+      if (!res) { const err = new Error("Yahoo no tiene el ticker " + sym); err.nodata = true; throw err; }
+      return res;
+    } catch(e) { lastErr = e; if (e.nodata) break; }
+  }
+  throw lastErr;
+}
+
+// Buscar en Yahoo por ISIN, ticker o nombre
+async function yahooSearch(q) {
+  let lastErr;
+  for (const host of ["query2", "query1"]) {
+    try {
+      const j = await fetchJson(`https://${host}.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0&listsCount=0&lang=es-ES&region=ES`);
+      return (j.quotes || []).filter(x => x.symbol).map(x => ({ symbol:x.symbol, name:x.shortname || x.longname || "", type:x.quoteType || "", exch:x.exchDisp || x.exchange || "" }));
+    } catch(e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+async function getQuote(tv) {
+  let lastErr;
+  for (const y of yahooCandidates(tvOnly(tv), yahooOv)) {
+    try {
+      let r;
+      try { r = await yahooChart(y, "interval=1m&range=1d&includePrePost=true"); }
+      catch(e1) { r = await yahooChart(y, "interval=1d&range=5d"); }   // fondos: solo hay valor liquidativo diario
+      const m = r.meta, ts = r.timestamp || [], cl = (r.indicators.quote[0] || {}).close || [];
+      let i = cl.length - 1; while (i >= 0 && cl[i] == null) i--;
+      const reg = m.regularMarketPrice ?? (i >= 0 ? cl[i] : null);
+      if (!Number.isFinite(reg)) throw new Error("Yahoo no devuelve precio de " + y);
+      const last = i >= 0 ? cl[i] : reg, lastT = i >= 0 ? ts[i] : m.regularMarketTime;
+      let prev = m.chartPreviousClose ?? m.previousClose;
+      const closes = cl.filter(v => v != null);
+      if (closes.length >= 2 && (ts.length < 5 || r.meta.dataGranularity === "1d")) prev = closes[closes.length - 2];
+      const q = { price:reg, dayPct: prev ? (reg - prev) / prev * 100 : null, cur:m.currency, name:m.shortName || m.longName || "" };
+      const tp = m.currentTradingPeriod;
+      if (tp && tp.regular && r.meta.dataGranularity !== "1d") {
+        if (lastT > tp.regular.end) q.ext = { tag:"POST", pct:(last - reg) / reg * 100 };
+        else if (lastT < tp.regular.start) q.ext = { tag:"PRE", pct:(last - reg) / reg * 100 };
+      }
+      return q;
+    } catch(e) { lastErr = e; }
+  }
+  throw lastErr || new Error("Sin ticker de Yahoo: usa ⋯ → «Ticker de Yahoo / enlace…»");
+}
+
+// Plan B: el buscador de TradingView (solo precio y % del día, sin PRE/POST)
+async function scannerFill(syms) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  let r;
+  try {
+    r = await fetch(LOCAL ? "/proxy?url=" + encodeURIComponent(SCAN_URL) : SCAN_URL, {
+      method:"POST", headers:{ "Content-Type":"text/plain;charset=UTF-8" }, signal: ctl.signal,
+      body: JSON.stringify({ symbols:{ tickers: syms.map(tvOnly) }, columns:["close","change","currency"] })
+    });
+  } finally { clearTimeout(tm); }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json(); let n = 0;
+  (j.data || []).forEach(row => {
+    const s = syms.find(x => tvOnly(x).toUpperCase() === String(row.s).toUpperCase());
+    if (s && Number.isFinite(row.d[0])) { quotes[s] = { price:row.d[0], dayPct:row.d[1], cur:row.d[2], src:"TV" }; delete errors[s]; n++; }
+  });
+  return n;
+}
+
+let refreshing = false;
+async function refreshQuotes() {
+  if (refreshing) return; refreshing = true;
+  const all = [...new Set(groups.flatMap(g => g.items))];
+  const st = document.getElementById("status");
+  st.textContent = "Actualizando precios…";
+  let ok = 0, idx = 0; const failed = [];
+  const worker = async () => {
+    while (idx < all.length) {
+      const s = all[idx++];
+      try { quotes[s] = await getQuote(s); delete errors[s]; ok++; if (s.startsWith("YF:") && (!labels[s] || isinLike(labels[s])) && quotes[s].name) labels[s] = quotes[s].name; }
+      catch(e) { errors[s] = e.message || String(e); failed.push(s); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const failedTV = failed.filter(s => !s.startsWith("YF:") && !s.startsWith("LINK:"));
+  if (failedTV.length) { try { ok += await scannerFill(failedTV); } catch(e) { /* plan B no disponible */ } }
+  // tipos de cambio a euros de las monedas que aparezcan
+  const curs = [...new Set(all.map(s => quotes[s] && quotes[s].cur).filter(Boolean)
+    .map(c => (c === "GBp" || c === "GBX") ? "GBP" : c).filter(c => c !== "EUR"))];
+  const fxs = curs.map(c => "FX:EUR" + c), fxBad = []; let fk = 0;
+  await Promise.all([0, 1].map(async () => {
+    while (fk < fxs.length) { const s = fxs[fk++]; try { quotes[s] = await getQuote(s); } catch(e) { fxBad.push(s); } }
+  }));
+  if (fxBad.length) { try { await scannerFill(fxBad); } catch(e) { /* sin plan B */ } }
+  save("wl_quotes", quotes); save("wl_lbl", labels);
+  runAlerts();
+  renderList(); updateBar();
+  if (view === "port" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#port"))) renderPort();
+  const bad = all.filter(s => errors[s]);
+  st.innerHTML = `Precios ${ok}/${all.length} · ${new Date().toLocaleTimeString("es-ES")}` +
+    (ok === 0 && all.length && !LOCAL ? ` · <span class="warn">no llegan precios (${esc(Object.values(errors)[0] || "")}). Abre la app con servidor.py</span>` : "") +
+    (bad.length ? ` · <span class="warn">sin datos: ${bad.map(s => esc(lbl(s))).join(", ")} (⋯ → «Ticker de Yahoo / enlace…»)</span>` : "") +
+    (storageOK ? "" : ` · <span class="warn">este navegador no guarda cambios: usa ⤓ para guardar copia</span>`);
+  refreshing = false;
+}
+
+// ---------- Lista ----------
+const fmtPct = p => (p > 0 ? "+" : "") + p.toFixed(2) + "%";
+const cls = p => p > 0 ? "up" : p < 0 ? "down" : "";
+function tvUrl(s) {
+  if (infoLinks[s]) return infoLinks[s];
+  if (s.startsWith("YF:")) return "https://finance.yahoo.com/quote/" + encodeURIComponent(s.slice(3)) + "/";
+  const [ex, t] = tvOnly(s).split(":");
+  return t ? `https://www.tradingview.com/symbols/${ex}-${t}/` : `https://www.tradingview.com/symbols/${ex}/`;
+}
+function renderGroupSel() {
+  const sel = document.getElementById("grpsel"), v = sel.value;
+  sel.innerHTML = groups.map((g, i) => `<option value="${i}">${esc(g.name)}</option>`).join("");
+  if (v && groups[v]) sel.value = v;
+}
+function lbl(s) { return labels[s] || tvOnly(s).split(":").pop(); }
+const useYahoo = s => s.startsWith("YF:") || s.startsWith("LINK:") || chartSrc[s] === "yahoo";
+function gbadge(G) {
+  if (!G || G.val == null) return "";
+  return `<span class="gb">${G.pct != null ? nf(G.pct, 1, 1) + "%" : ""}${G.day != null ? ` · <span class="${cls(G.day)}">${sgnPct(G.day)}</span>` : ""}</span>`;
+}
+function sortIcon(g) { return g.sort === "pl-desc" ? "↓P/G" : g.sort === "pl-asc" ? "↑P/G" : "⇅"; }
+function cycleSort(gi) {
+  const g = groups[gi];
+  g.sort = !g.sort || g.sort === "manual" ? "pl-desc" : g.sort === "pl-desc" ? "pl-asc" : "manual";
+  save("wl_groups", groups); renderList(); renderPort();
+}
+// orden en que se muestran los activos de una lista (manual o por %P/G)
+function orderedItems(g, PF) {
+  if (!g.sort || g.sort === "manual") return g.items;
+  const dir = g.sort === "pl-asc" ? 1 : -1;
+  const k = s => PF.rows[s] ? PF.rows[s].plPct : null;
+  return [...g.items].sort((a, b) => {
+    const x = k(a), y = k(b);
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+    return (x - y) * dir;
+  });
+}
+const SORT_TIP = "Orden: manual → %P/G de mayor a menor → %P/G de menor a mayor";
+function renderList() {
+  const el = document.getElementById("list"); el.innerHTML = "";
+  const PF = portfolio();
+  groups.forEach((g, gi) => {
+    const G = PF.g[gi];
+    const d = document.createElement("details"); d.className = "grp"; d.open = g.open !== false;
+    d.addEventListener("toggle", () => { g.open = d.open; save("wl_groups", groups); });
+    const sm = document.createElement("summary");
+    sm.innerHTML = `<span><span class="arrow"></span>${esc(g.name)} <span style="color:var(--mute);font-weight:400">(${g.items.length})</span></span>
+      <span>${gbadge(G)}<button class="ghost" data-a="sort" title="${SORT_TIP}">${sortIcon(g)}</button><button class="ghost" data-a="ren" title="Renombrar">✎</button><button class="ghost" data-a="del" title="Borrar lista">✕</button></span>`;
+    sm.querySelector('[data-a="sort"]').onclick = e => { e.preventDefault(); cycleSort(gi); };
+    sm.querySelector('[data-a="ren"]').onclick = async e => { e.preventDefault(); const n = await uiPrompt("Nombre de la lista", g.name); if (n) { g.name = n; persist(); } };
+    sm.querySelector('[data-a="del"]').onclick = async e => { e.preventDefault(); if (await uiConfirm(`¿Borrar la lista "${g.name}" y sus activos?`)) { groups.splice(gi, 1); persist(); } };
+    dropOnGroup(sm, gi); makeGroupDraggable(sm, gi); sm.title = "Arrastra para reordenar las listas";
+    d.appendChild(sm);
+
+    orderedItems(g, PF).forEach(s => {
+      const q = quotes[s], err = errors[s], R = PF.rows[s], row = document.createElement("div");
+      row.className = "item" + (s === current ? " active" : "");
+      const px = q && Number.isFinite(q.price) ? q.price.toLocaleString("es-ES", { maximumFractionDigits:4 })
+               : err ? `<span class="warn" title="${esc(err)}">⚠ n/d</span>` : "…";
+      const day = q && Number.isFinite(q.dayPct) ? sgnPct(q.dayPct) : "";
+      const ex = q && q.ext ? sgnPct(q.ext.pct) : "";
+      row.innerHTML = `
+        <div class="name" title="${esc(lbl(s) + " · " + tvOnly(s))}">${esc(lbl(s))}${alerts.some(a => a.s === s && a.on) ? '<span title="Alerta de precio activa"> 🔔</span>' : ""}${q && q.ext ? '<i class="dot"></i>' : ""}</div>
+        <div class="c px">${px}</div>
+        <div class="c ${q ? cls(q.dayPct) : ""}">${day}</div>
+        <div class="c ${R && R.plPct != null ? cls(R.plPct) : ""}"${R && R.pl != null ? ` title="P/G ${sgnEur(R.pl)}"` : ""}>${R && R.plPct != null ? sgnPct(R.plPct) : ""}</div>
+        <div class="c ${q && q.ext ? cls(q.ext.pct) : ""}"${q && q.ext ? ` title="${q.ext.tag === "PRE" ? "Pre-mercado" : "Post-mercado"}"` : ""}>${ex}</div>
+        <button class="ghost kb" title="Opciones">⋯</button>`;
+      if (err) row.title = err + " — ⋯ → «Ticker de Yahoo / enlace…» para indicar el ticker correcto";
+      row.onclick = () => { current = s; save("wl_cur", s); renderList(); drawChart(); };
+      row.ondblclick = () => window.open(tvUrl(s), "_blank");
+      row.oncontextmenu = e => showMenu(e, s);
+      row.querySelector(".kb").onclick = e => showMenu(e, s);
+      makeDraggable(row, row, s);
+      d.appendChild(row);
+    });
+    el.appendChild(d);
+  });
+}
+
+// ---------- Reordenar arrastrando (lista y Cartera comparten los mismos datos) ----------
+let dragSym = null;
+const clearDrop = () => document.querySelectorAll(".dt,.db").forEach(x => x.classList.remove("dt", "db"));
+function dropAfter(e, el) { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; }
+function makeDraggable(src, dropEl, s) {
+  src.draggable = true;
+  src.addEventListener("dragstart", e => { dragSym = s; e.dataTransfer.setData("text/plain", s); e.dataTransfer.effectAllowed = "move"; });
+  src.addEventListener("dragend", () => { dragSym = null; clearDrop(); });
+  dropEl.addEventListener("dragover", e => {
+    if (!dragSym) return; e.preventDefault(); clearDrop();
+    if (dragSym !== s) dropEl.classList.add(dropAfter(e, dropEl) ? "db" : "dt");
+  });
+  dropEl.addEventListener("dragleave", () => dropEl.classList.remove("dt", "db"));
+  dropEl.addEventListener("drop", e => {
+    e.preventDefault(); const after = dropAfter(e, dropEl); clearDrop();
+    const from = dragSym; dragSym = null;
+    if (from && from !== s) placeNear(from, s, after);
+  });
+}
+function dropOnGroup(el, gi) {
+  el.addEventListener("dragover", e => { if (!dragSym) return; e.preventDefault(); clearDrop(); el.classList.add("drop"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drop"));
+  el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("drop"); const s = dragSym; dragSym = null; if (s) moveTo(s, gi); });
+}
+// Reordenar las listas arrastrando su cabecera (en Watchlist y en Cartera)
+let dragGrp = null;
+function makeGroupDraggable(el, gi) {
+  el.draggable = true;
+  el.addEventListener("dragstart", e => { dragGrp = gi; e.dataTransfer.setData("text/plain", "lista:" + gi); e.dataTransfer.effectAllowed = "move"; });
+  el.addEventListener("dragend", () => { dragGrp = null; clearDrop(); });
+  el.addEventListener("dragover", e => { if (dragGrp == null) return; e.preventDefault(); clearDrop(); if (dragGrp !== gi) el.classList.add(dropAfter(e, el) ? "db" : "dt"); });
+  el.addEventListener("drop", e => { if (dragGrp == null) return; e.preventDefault(); const after = dropAfter(e, el), from = dragGrp; dragGrp = null; clearDrop(); moveGroup(from, gi, after); });
+}
+function moveGroup(from, to, after) {
+  if (from === to || !groups[from] || !groups[to]) return;
+  const g = groups.splice(from, 1)[0];
+  let idx = to + (after ? 1 : 0); if (from < idx) idx--;
+  groups.splice(idx, 0, g); persist();
+}
+// si la lista estaba ordenada por %P/G, al arrastrar se "congela" el orden que ves y pasa a manual
+function freezeGroup(g) {
+  if (g && g.sort && g.sort !== "manual") { g.items = orderedItems(g, portfolio()); g.sort = "manual"; }
+}
+function placeNear(s, target, after) {
+  if (s === target) return;
+  freezeGroup(groups.find(g => g.items.includes(target)));
+  groups.forEach(g => g.items = g.items.filter(x => x !== s));
+  const g = groups.find(g => g.items.includes(target)); if (!g) return;
+  g.items.splice(g.items.indexOf(target) + (after ? 1 : 0), 0, s); persist();
+}
+function moveTo(s, gi) {
+  if (!s || !groups[gi]) return;
+  freezeGroup(groups[gi]);
+  groups.forEach(g => g.items = g.items.filter(x => x !== s));
+  groups[gi].items.push(s); persist();
+}
+function persist() { save("wl_groups", groups); renderGroupSel(); renderList(); renderPort(); }
+
+// ---------- Menú de opciones de un activo (botón ⋯ o clic derecho) ----------
+function hideMenu() { const m = document.getElementById("ctx"); if (m) m.remove(); }
+function showMenu(e, s) {
+  e.preventDefault(); e.stopPropagation(); hideMenu();
+  const m = document.createElement("div"); m.id = "ctx";
+  m.innerHTML = '<div data-a="tv">↗ Abrir información</div><div data-a="al">🔔 Alertas de precio…</div><div data-a="nm">✎ Cambiar nombre…</div><div data-a="yt">🔗 Ticker de Yahoo / enlace…</div><div data-a="mv">⇄ Mover a otra lista…</div>' +
+    (s.startsWith("YF:") || s.startsWith("LINK:") ? "" : `<div data-a="src">📊 ${useYahoo(s) ? "Gráfico de TradingView" : "Gráfico de Yahoo (si no está en TradingView)"}</div>`) +
+    '<div data-a="rm">✕ Quitar</div>';
+  document.body.appendChild(m);
+  m.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - 300)) + "px";
+  m.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - 240)) + "px";
+  m.onclick = async ev => {
+    const a = ev.target.dataset && ev.target.dataset.a; hideMenu();
+    if (a === "tv") window.open(tvUrl(s), "_blank");
+    else if (a === "rm") { groups.forEach(g => g.items = g.items.filter(x => x !== s)); persist(); }
+    else if (a === "al") openAlerts(s);
+    else if (a === "yt") openSource(s);
+    else if (a === "nm") renameAsset(s);
+    else if (a === "src") { chartSrc[s] = useYahoo(s) ? "tv" : "yahoo"; save("wl_src", chartSrc); if (s === current) drawChart(); }
+    else if (a === "mv") {
+      const k = await uiChoose("Mover a la lista…", groups.map((x, i) => ({ value:i, label:x.name })));
+      if (k != null && groups[k]) moveTo(s, k);
+    }
+  };
+}
+document.addEventListener("click", hideMenu);
+
+async function renameAsset(s) {
+  const n = await uiPrompt("Nombre para " + tvOnly(s), lbl(s), "Es solo el nombre que ves en las listas y la cartera. Déjalo vacío para volver al nombre automático.");
+  if (n === null) return;
+  if (n) labels[s] = n; else delete labels[s];
+  save("wl_lbl", labels); persist(); updateAlertBadge();
+  if (s === current) { try { drawChart(); } catch(e) {} }
+}
+async function addGroup() { const n = await uiPrompt("Nombre de la nueva lista"); if (n) { groups.push({ name:n, open:true, items:[] }); persist(); } }
+
+// ISIN → ticker de Yahoo. Siempre se muestra la lista de resultados para que confirmes cuál es.
+async function resolveIsin(isin) {
+  const st = $("status"), prev = st.textContent; st.textContent = "Buscando " + isin + " en Yahoo…";
+  let res = [], err = null;
+  try { res = await yahooSearch(isin); } catch(e) { err = e; }
+  st.textContent = prev;
+  let pick = null;
+  if (res.length) {
+    const v = await uiChoose(`Resultados para ${isin}`,
+      [...res.map((x, k) => ({ value:k, label:`${x.symbol} — ${x.name || "sin nombre"}`, sub:`${x.type} · ${x.exch}` })),
+       { value:"manual", label:"Ninguno de estos: escribir el ticker de Yahoo a mano" }], "Elige el que corresponda a tu fondo o ETF.");
+    if (v == null) return null;
+    if (v !== "manual") pick = res[v];
+  }
+  if (!pick) {
+    const msg = err ? `No pude consultar Yahoo (${err.message || err}).` : `Yahoo no tiene resultados para ${isin}.`;
+    const t = await uiPrompt("Ticker de Yahoo para " + isin, "", msg + " Escribe su ticker de Yahoo o pega el enlace de su ficha en finance.yahoo.com.");
+    const y = t ? parseYahooInput(t) : null;
+    if (!y) return null;
+    return { key:"YF:" + y, label:isin };
+  }
+  return { key:"YF:" + pick.symbol, label: pick.name || pick.symbol };
+}
+// Enlace de otra web (Rankia, Morningstar...) sin ISIN dentro: se guarda como activo con enlace
+async function newLinkAsset(url) {
+  const name = await uiPrompt("¿Cómo quieres llamar a este activo?", "", url);
+  if (!name) return null;
+  const y = await uiPrompt("Ticker de Yahoo o ISIN (opcional)", "", "Sirve para tener precio y gráfico. Si lo dejas vacío, solo se guarda el enlace y el precio saldrá como n/d.");
+  let key = "LINK:" + name.toUpperCase().replace(/\s+/g, "-");
+  if (y) {
+    const up = y.toUpperCase().trim();
+    if (isinOk(up)) { const r = await resolveIsin(up); if (r) key = r.key; }
+    else { const t = parseYahooInput(y); if (t) yahooOv[key] = t; }
+  }
+  labels[key] = name; infoLinks[key] = safeUrl(url);
+  save("wl_yahoo", yahooOv); save("wl_lbl", labels); save("wl_links", infoLinks);
+  return key;
+}
+async function addSym() {
+  const i = $("sym"), raw = i.value.trim();
+  if (!raw) return;
+  if (!groups.length) groups.push({ name:"General", open:true, items:[] });
+  const up = raw.toUpperCase();
+  let tv = null;
+  i.disabled = true;
+  try {
+    if (/^https?:\/\//i.test(raw)) {                                   // enlace
+      const y = /finance\.yahoo\./i.test(raw) ? parseYahooInput(raw) : null, isin = y ? null : isinInText(raw);
+      if (y) tv = "YF:" + y;
+      else if (isin) { const r = await resolveIsin(isin); if (r) { tv = r.key; labels[tv] = labels[tv] || r.label; infoLinks[tv] = raw; } }
+      else tv = await newLinkAsset(raw);
+    } else if (isinLike(up)) {                                         // ISIN (fondos, ETF...)
+      if (!isinOk(up)) { await uiAlert(`El ISIN ${up} no es válido: el dígito de control no cuadra. Revisa que esté bien escrito.`); return; }
+      const r = await resolveIsin(up); if (r) { tv = r.key; labels[tv] = labels[tv] || r.label; }
+    } else if (up.startsWith("YF:")) tv = up;                          // ticker de Yahoo directo
+    else {                                                             // BOLSA:TICKER[=ticker de Yahoo]
+      const k = raw.indexOf("=");
+      tv = (k < 0 ? raw : raw.slice(0, k)).trim().toUpperCase();
+      const y = k < 0 ? "" : raw.slice(k + 1).trim().toUpperCase();
+      if (y) yahooOv[tv] = y;
+    }
+  } catch(e) { await uiAlert("No pude añadir el activo: " + (e.message || e)); }
+  finally { i.disabled = false; }
+  if (!tv) return;
+  save("wl_yahoo", yahooOv); save("wl_lbl", labels); save("wl_links", infoLinks);
+  const gi = +$("grpsel").value || 0;
+  if (!groups.some(g => g.items.includes(tv))) groups[gi].items.push(tv);
+  current = tv; save("wl_cur", tv); i.value = "";
+  persist(); drawChart(); refreshQuotes();
+}
+document.getElementById("sym").addEventListener("keydown", e => { if (e.key === "Enter") addSym(); });
+
+// ---------- Indicadores (desplegable) ----------
+function renderInd() {
+  const el = document.getElementById("indboxes"); el.innerHTML = "";
+  Object.keys(INDICATORS).forEach(name => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" ${active.includes(name) ? "checked" : ""}><span class="sw" style="background:${INDICATORS[name].color}"></span>${name}`;
+    l.querySelector("input").onchange = e => {
+      active = e.target.checked ? [...active, name] : active.filter(n => n !== name);
+      save("wl_ind2", active); drawChart();
+    };
+    el.appendChild(l);
+  });
+}
+document.addEventListener("click", e => { const dd = document.getElementById("dd"); if (!dd.contains(e.target)) dd.open = false; });
+document.getElementById("mode").addEventListener("change", e => { mode = e.target.value; save("wl_mode", mode); drawChart(); });
+
+// ---------- Gráfico ----------
+let drawToken = 0, mainChart = null, rsiChart = null, syncing = false;
+const histCache = {};
+const $ = id => document.getElementById(id);
+function setNote(t) { const n = $("note"); n.style.display = t ? "block" : "none"; n.textContent = t || ""; }
+function showView(v) { $("chart").style.display = v === "tv" ? "block" : "none"; $("own").style.display = v === "own" ? "flex" : "none"; }
+
+function updateBar() {
+  $("curname").textContent = current ? lbl(current) : "—";
+  const R = current ? portfolio().rows[current] : null, el = $("curpl");
+  el.innerHTML = R && R.plPct != null ? `· P/G: <span class="${cls(R.pl)}">${sgnPct(R.plPct)} (${sgnEur(R.pl)})</span>` : "";
+}
+function drawChart() {
+  updateBar(); setNote("");
+  const token = ++drawToken;
+  if (!current) { showView("tv"); $("chart").innerHTML = ""; return; }
+  const yf = useYahoo(current);
+  if ((mode === "own" || yf) && window.LightweightCharts) {
+    showView("own");
+    drawOwn(token).catch(e => {
+      if (token !== drawToken) return;
+      if (yf) { $("legend").textContent = ""; setNote("No pude cargar el gráfico de Yahoo para este activo (" + (e.message || e) + ")."); return; }
+      setNote("No pude cargar el histórico para el gráfico propio (" + (e.message || e) + "). Muestro el de TradingView.");
+      showView("tv"); drawTV();
+    });
+  } else {
+    if (mode === "own" || yf) setNote("No se pudo cargar la librería del gráfico propio. Muestro el de TradingView.");
+    showView("tv"); drawTV();
+  }
+}
+
+function drawTV() {
+  const c = $("chart"); c.innerHTML = "";
+  if (!window.TradingView) { c.textContent = "No se pudo cargar TradingView (¿sin conexión?)."; return; }
+  const I = INDICATORS, ov = {};
+  if (active.includes("Media móvil 50")) ov["moving average.plot.color"] = I["Media móvil 50"].color;
+  else if (active.includes("Media móvil 200")) ov["moving average.plot.color"] = I["Media móvil 200"].color;
+  ov["moving average exponential.plot.color"] = I["Media móvil exp. 50"].color;
+  ov["relative strength index.plot.color"] = I["RSI 14"].color;
+  new TradingView.widget({
+    container_id: "chart", autosize: true, symbol: tvOnly(current), interval: IV[ivKey].tv, range: PERIODS[period].tv,
+    timezone: "Europe/Madrid", theme: "dark", style: "1", locale: "es",
+    toolbar_bg: "#1e222d", enable_publishing: false, allow_symbol_change: false,
+    studies: active.map(n => INDICATORS[n].tv), studies_overrides: ov
+  });
+}
+
+// ---------- Barra de periodo y de vela ----------
+function renderBars() {
+  $("perbar").innerHTML = Object.keys(PERIODS).map(k => `<button class="${k === period ? "on" : ""}" data-p="${k}" title="${PERIOD_TIP[k]}">${k}</button>`).join("");
+  $("ivbar").innerHTML = Object.keys(IV).map(k => `<button class="${k === ivKey ? "on" : ""}" data-i="${k}" title="Cada vela dura ${IVL[k]}">${IVL[k]}</button>`).join("");
+}
+function setPeriod(k) { period = k; ivKey = PERIOD_IV[k]; save("wl_per", period); save("wl_iv", ivKey); renderBars(); drawChart(); }
+function setIv(k) { ivKey = k; save("wl_iv", ivKey); renderBars(); drawChart(); }
+$("perbar").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) setPeriod(b.dataset.p); });
+$("ivbar").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) setIv(b.dataset.i); });
+
+// Solo se descarga el periodo elegido (más las velas extra que necesitan las medias)
+async function getBars(tv, pk, ik, warm) {
+  const key = [tv, pk, ik, warm, yahooOv[tv] || ""].join("|"), c = histCache[key];
+  if (c && Date.now() - c.t < 5 * 60000) return c.v;
+  const plan = planFetch(pk, ik, Math.floor(Date.now() / 1000), warm);
+  let lastErr;
+  for (const y of yahooCandidates(tvOnly(tv), yahooOv)) {
+    try {
+      const r = await yahooChart(y, plan.qs), bars = barsFromResult(r, ik);
+      if (bars.length < 2) throw new Error("Yahoo devuelve muy pocos datos con esa vela");
+      const v = { bars, plan, cur:r.meta.currency }; histCache[key] = { t:Date.now(), v }; return v;
+    } catch(e) { lastErr = e; }
+  }
+  throw lastErr || new Error("Sin ticker de Yahoo: usa ⋯ → «Ticker de Yahoo / enlace…»");
+}
+
+async function drawOwn(token) {
+  $("legend").textContent = "Cargando…";
+  const warm = active.reduce((m, n) => Math.max(m, INDICATORS[n].n || 0), 0);
+  const got = await getBars(current, period, ivKey, warm ? warm + 5 : 0);
+  if (token !== drawToken) return;
+  const all = got.bars, cut = periodCutoff(period, all[all.length - 1].tsl);
+  let data = all.filter(b => b.tsl >= cut); if (data.length < 2) data = all.slice(-2);
+  const shown = new Set(data.map(b => b.time)), pick = arr => arr.filter(p => shown.has(p.time));   // indicadores calculados con margen, mostrados solo en el periodo
+  const intraday = IV[ivKey].sec < 86400;
+  [mainChart, rsiChart].forEach(c => { if (c) { try { c.remove(); } catch(e) {} } });
+  mainChart = rsiChart = null;
+
+  const base = { layout:{ background:{ color:"#131722" }, textColor:"#d1d4dc" },
+    grid:{ vertLines:{ color:"#1e222d" }, horzLines:{ color:"#1e222d" } },
+    rightPriceScale:{ borderColor:"#2a2e39" }, timeScale:{ borderColor:"#2a2e39", timeVisible:intraday, secondsVisible:false }, autoSize:true };
+  const wantRSI = active.includes("RSI 14");
+  $("ownrsi").style.display = wantRSI ? "block" : "none";
+
+  mainChart = LightweightCharts.createChart($("ownmain"), base);
+  const candles = mainChart.addCandlestickSeries({ upColor:"#26a69a", downColor:"#ef5350", borderVisible:false, wickUpColor:"#26a69a", wickDownColor:"#ef5350" });
+  candles.setData(data.map(d => ({ time:d.time, open:d.open, high:d.high, low:d.low, close:d.close })));
+  const wantVol = active.includes("Volumen");
+  candles.priceScale().applyOptions({ scaleMargins:{ top:0.05, bottom: wantVol ? 0.25 : 0.05 } });
+  if (wantVol) {
+    const vol = mainChart.addHistogramSeries({ priceFormat:{ type:"volume" }, priceScaleId:"vol", lastValueVisible:false, priceLineVisible:false });
+    vol.priceScale().applyOptions({ scaleMargins:{ top:0.8, bottom:0 } });
+    vol.setData(data.map(d => ({ time:d.time, value:d.volume, color: d.close >= d.open ? "#26a69a66" : "#ef535066" })));
+  }
+  const legend = [];
+  active.forEach(name => {
+    const I = INDICATORS[name];
+    if (I.kind === "sma" || I.kind === "ema") {
+      const s = mainChart.addLineSeries({ color:I.color, lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false });
+      s.setData(pick((I.kind === "sma" ? sma : ema)(all, I.n)));
+      legend.push(`<span style="color:${I.color}">● ${name}</span>`);
+    }
+  });
+  $("legend").innerHTML = `<span style="color:#d1d4dc">${esc(lbl(current))} · ${period} · vela ${IVL[ivKey]}</span>` + legend.join("");
+
+  if (wantRSI) {
+    rsiChart = LightweightCharts.createChart($("ownrsi"), base);
+    const I = INDICATORS["RSI 14"];
+    const rs = rsiChart.addLineSeries({ color:I.color, lineWidth:2, priceLineVisible:false });
+    rs.setData(pick(rsi(all, I.n)));
+    [70, 30].forEach(p => rs.createPriceLine({ price:p, color:"#5c6370", lineWidth:1, lineStyle:2, axisLabelVisible:false }));
+    rsiChart.priceScale("right").applyOptions({ scaleMargins:{ top:0.1, bottom:0.1 } });
+    const link = (a, b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => {
+      if (syncing || !r) return; syncing = true; try { b.timeScale().setVisibleLogicalRange(r); } catch(e) {} syncing = false;
+    });
+    link(mainChart, rsiChart); link(rsiChart, mainChart);
+  }
+  mainChart.timeScale().fitContent();
+  measureFor($("ownmain")).bind(mainChart, candles, { getData: () => data, fmt: v => nf(v, 2, 4), pct:true });
+  if (got.plan.short) setNote(`Yahoo solo da ${got.plan.maxDays} días de histórico con velas de ${IVL[ivKey]}: muestro ese tramo. Para ver todo el periodo, elige una vela más larga.`);
+}
+
+// ---------- Medir con Shift + clic (como en TradingView): diferencia, %, nº de velas y tiempo ----------
+function measureFor(box) {
+  if (box._ms) return box._ms;
+  const ms = box._ms = { phase:0, A:null, B:null, chart:null, series:null, o:null, el:document.createElement("div") };
+  ms.el.className = "msr"; box.appendChild(ms.el);
+  const toPoint = e => {
+    const r = box.getBoundingClientRect();
+    const lg = ms.chart.timeScale().coordinateToLogical(e.clientX - r.left), pr = ms.series.coordinateToPrice(e.clientY - r.top);
+    return lg == null || pr == null ? null : { logical:lg, price:pr };
+  };
+  ms.draw = () => {
+    const el = ms.el;
+    if (!ms.phase || !ms.chart || !ms.A || !ms.B) { el.innerHTML = ""; return; }
+    const ts = ms.chart.timeScale(), x1 = ts.logicalToCoordinate(ms.A.logical), x2 = ts.logicalToCoordinate(ms.B.logical),
+          y1 = ms.series.priceToCoordinate(ms.A.price), y2 = ms.series.priceToCoordinate(ms.B.price);
+    if ([x1, x2, y1, y2].some(v => v == null)) { el.innerHTML = ""; return; }
+    const m = measureCalc(ms.A, ms.B, ms.o.getData()), up = m.diff >= 0, col = up ? "38,166,154" : "239,83,80";
+    const L = Math.min(x1, x2), T = Math.min(y1, y2), W = Math.abs(x2 - x1), H = Math.abs(y2 - y1);
+    const w = box.clientWidth || 800, lx = Math.max(80, Math.min(L + W / 2, w - 80)), ly = Math.max(4, up ? T - 46 : T + H + 8);
+    const l1 = `${m.diff > 0 ? "+" : ""}${ms.o.fmt(m.diff)}${ms.o.pct && m.pct != null ? ` (${m.pct > 0 ? "+" : ""}${nf(m.pct)}%)` : ""}`;
+    const l2 = `${m.bars} velas · ${fmtSpan(m.span)}`;
+    el.innerHTML = `<div class="mbox" style="left:${L}px;top:${T}px;width:${W}px;height:${H}px;border-color:rgb(${col});background:rgba(${col},.16)"></div>
+      <svg style="position:absolute;left:0;top:0;width:100%;height:100%"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgb(${col})" stroke-width="1.5"/>
+      <circle cx="${x1}" cy="${y1}" r="3" fill="rgb(${col})"/><circle cx="${x2}" cy="${y2}" r="3" fill="rgb(${col})"/></svg>
+      <div class="mlab" style="left:${lx}px;top:${ly}px;transform:translateX(-50%);background:rgba(${col},.95)">${l1}<br>${l2}</div>`;
+  };
+  ms.bind = (chart, series, o) => {
+    ms.chart = chart; ms.series = series; ms.o = o; ms.phase = 0; ms.A = ms.B = null; ms.draw();
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (ms.phase) (window.requestAnimationFrame || setTimeout)(ms.draw); });
+  };
+  box.addEventListener("click", e => {
+    if (!ms.chart) return;
+    if (e.shiftKey) {
+      const p = toPoint(e); if (!p) return;
+      if (ms.phase === 1) { ms.B = p; ms.phase = 2; } else { ms.A = p; ms.B = p; ms.phase = 1; }
+      ms.draw();
+    } else if (ms.phase) { ms.phase = 0; ms.draw(); }
+  });
+  box.addEventListener("mousemove", e => { if (ms.phase === 1 && ms.chart) { const p = toPoint(e); if (p) { ms.B = p; ms.draw(); } } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && ms.phase) { ms.phase = 0; ms.draw(); } });
+  return ms;
+}
+
+// ---------- Cartera ----------
+const nf = (v, min = 2, max = 2) => v.toLocaleString("es-ES", { minimumFractionDigits:min, maximumFractionDigits:max });
+const eur  = v => v == null ? "—" : nf(v) + " €";
+const eur4 = v => v == null ? "—" : nf(v, 2, 4) + " €";
+const sgnEur = v => v == null ? "—" : (v > 0 ? "+" : "") + nf(v) + " €";
+const pctTxt = v => v == null ? "—" : nf(v) + "%";
+const sgnPct = v => v == null ? "—" : (v > 0 ? "+" : "") + nf(v) + "%";
+const num = v => { const n = parseFloat(String(v).replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+
+function txCalc() {
+  const order = [...ctxs()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id);
+  const st = {}, per = {}, rowRes = {}; let total = 0;
+  order.forEach(x => {
+    if (!(x.n > 0) || !(x.a >= 0)) { rowRes[x.id] = { err:"Faltan datos (nº de acciones o importe)" }; return; }
+    const S = st[x.s] || (st[x.s] = { sh:0, cost:0 });
+    if (x.t === "B") { S.sh += x.n; S.cost += x.a; rowRes[x.id] = {}; return; }
+    if (x.n > S.sh + 1e-9) { rowRes[x.id] = { err:`Vendes ${x.n} y solo constan ${+S.sh.toFixed(6)} acciones compradas antes de esta fecha. Añade la compra original.` }; return; }
+    const basis = S.cost / S.sh * x.n, pl = x.a - basis;
+    S.sh -= x.n; S.cost -= basis;
+    per[x.s] = (per[x.s] || 0) + pl; total += pl;
+    rowRes[x.id] = { pl, basis };
+  });
+  return { per, rowRes, total, state: st };
+}
+
+function eurPrice(s) {
+  const q = quotes[s]; if (!q || !Number.isFinite(q.price)) return null;
+  let p = q.price, c = (q.cur || "").trim();
+  if (c === "EUR") return p;
+  if (!c) return null;
+  if (c === "GBp" || c === "GBX") { p /= 100; c = "GBP"; }
+  const fx = quotes["FX:EUR" + c];                 // unidades de la moneda por 1 €
+  return fx && fx.price > 0 ? p / fx.price : null;
+}
+function rowCalc(s) {
+  const P = myPos()[s] || {}, St = TXC.state[s], pe = eurPrice(s);
+  const sh = St ? (Math.abs(St.sh) < 1e-9 ? 0 : St.sh) : (P.sh ?? null);        // con operaciones: se calcula solo
+  const inv = St ? (Math.abs(St.cost) < 1e-6 ? 0 : St.cost) : (P.inv ?? null);
+  const val = sh != null && pe != null ? sh * pe : null;
+  const pl = val != null && inv != null ? val - inv : null;
+  const plPct = pl != null && inv ? pl / inv * 100 : null;
+  const q = quotes[s], d = q && Number.isFinite(q.dayPct) ? q.dayPct : null;
+  return { sh, inv, pe, val, pl, plPct, d, rl: TXC.per[s] ?? null, derived: !!St };
+}
+function agg(R, total) {
+  const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
+  const withVal = R.filter(r => r.val != null), invs = R.filter(r => r.inv != null), both = R.filter(r => r.pl != null);
+  const val = withVal.length ? sum(withVal, r => r.val) : null;
+  const inv = invs.length ? sum(invs, r => r.inv) : null;
+  const pl = both.length ? sum(both, r => r.pl) : null;
+  const invBoth = sum(both, r => r.inv);
+  const dd = withVal.filter(r => r.d != null);
+  const now = sum(dd, r => r.val), prev = sum(dd, r => r.val / (1 + r.d / 100));
+  const rls = R.filter(r => r.rl != null);
+  return { val, inv, pl, rl: rls.length ? sum(rls, r => r.rl) : null,
+    plPct: pl != null && invBoth ? pl / invBoth * 100 : null,
+    day: dd.length && prev ? (now - prev) / prev * 100 : null,
+    pct: val != null && total > 0 ? val / total * 100 : null };
+}
+function portfolio() {
+  TXC = txCalc();
+  const rows = {}; let total = 0;
+  groups.forEach(g => g.items.forEach(s => { const R = rowCalc(s); rows[s] = R; if (R.val != null) total += R.val; }));
+  const allRows = groups.flatMap(g => g.items.map(s => rows[s]));
+  return { rows, total, g: groups.map(g => agg(g.items.map(s => rows[s]), total)), T: { ...agg(allRows, total), rl: ctxs().length ? TXC.total : null } };
+}
+function gsub(G) {
+  if (!G || G.val == null) return "";
+  return `<div class="gsub">${G.pct != null ? nf(G.pct, 1, 1) + "% de la cartera" : ""}${G.day != null ? ` · <span class="${cls(G.day)}">${sgnPct(G.day)} hoy</span>` : ""}</div>`;
+}
+
+function renderPort() {
+  const PF = portfolio(); let h = "";
+  groups.forEach((g, gi) => {
+    const G = PF.g[gi], open = g.open !== false, vis = orderedItems(g, PF).filter(s => PF.rows[s].sh != null && PF.rows[s].sh > 1e-9);
+    if (!vis.length) return;                      // solo listas con activos en cartera
+    h += `<tr class="grow" data-g="${gi}"><td class="sticky"><span class="arrow ${open ? "o" : ""}"></span>${esc(g.name)} <span class="mute">(${vis.length})</span> <button class="ghost" data-sort="${gi}" title="${SORT_TIP}">${sortIcon(g)}</button></td>
+      <td></td><td></td><td></td>
+      <td class="n">${eur(G.inv)}</td><td class="n">${eur(G.val)}</td><td class="n">${pctTxt(G.pct)}</td>
+      <td class="n ${cls(G.plPct)}">${sgnPct(G.plPct)}</td><td class="n ${cls(G.pl)}">${sgnEur(G.pl)}</td><td class="n ${cls(G.rl)}">${sgnEur(G.rl)}</td><td class="n ${cls(G.day)}">${sgnPct(G.day)}</td></tr>`;
+    if (!open) return;
+    vis.forEach(s => {
+      const q = quotes[s], R = PF.rows[s], P = myPos()[s] || {};
+      const px = q && Number.isFinite(q.price)
+        ? q.price.toLocaleString("es-ES", { maximumFractionDigits:4 }) + ` <span class="mute">${esc(q.cur || "")}</span>`
+        : (errors[s] ? `<span class="warn" title="${esc(errors[s])}">⚠ n/d</span>` : "…");
+      const noFx = q && Number.isFinite(q.price) && R.pe == null ? ' title="Sin tipo de cambio a euros (o sin moneda)"' : "";
+      h += `<tr class="arow" data-s="${esc(s)}"><td class="sticky"><b title="${esc(tvOnly(s))}">${esc(lbl(s))}</b> <button class="ghost" data-open="${esc(s)}" title="Abrir en TradingView">↗</button><button class="ghost" data-ren="${esc(s)}" title="Cambiar nombre">✎</button></td>
+        <td class="n">${px}</td>
+        ${R.derived ? `<td class="n" title="Calculado desde el histórico de operaciones">${nf(R.sh, 0, 6)}</td>` : `<td class="n"><input class="cell" inputmode="decimal" data-s="${esc(s)}" data-f="sh" value="${P.sh ?? ""}" placeholder="0"></td>`}
+        <td class="n"${noFx}>${eur4(R.pe)}</td>
+        ${R.derived ? `<td class="n" title="Coste de lo que te queda (coste medio)">${eur(R.inv)}</td>` : `<td class="n"><input class="cell" inputmode="decimal" data-s="${esc(s)}" data-f="inv" value="${P.inv ?? ""}" placeholder="0"></td>`}
+        <td class="n">${eur(R.val)}</td>
+        <td class="n">${pctTxt(PF.total > 0 && R.val != null ? R.val / PF.total * 100 : null)}</td>
+        <td class="n ${cls(R.plPct)}">${sgnPct(R.plPct)}</td><td class="n ${cls(R.pl)}">${sgnEur(R.pl)}</td><td class="n ${cls(R.rl)}">${sgnEur(R.rl)}</td><td class="n ${cls(R.d)}">${sgnPct(R.d)}</td></tr>`;
+    });
+  });
+  $("portbody").innerHTML = h || '<tr><td colspan="11" class="mute" style="padding:16px">Esta cartera no tiene posiciones todavía. Añade una compra en el histórico de operaciones (los activos sin compras, o vendidos del todo, no se muestran).</td></tr>';
+  $("portbody").querySelectorAll("tr.grow").forEach(tr => { dropOnGroup(tr, +tr.dataset.g); makeGroupDraggable(tr, +tr.dataset.g); tr.title = "Arrastra para reordenar las listas"; });
+  $("portbody").querySelectorAll("tr.arow").forEach(tr => makeDraggable(tr.querySelector("td.sticky"), tr, tr.dataset.s));
+  const T = PF.T;
+  $("portfoot").innerHTML = `<tr><td class="sticky" style="background:var(--panel)">TOTAL CARTERA</td><td></td><td></td><td></td>
+    <td class="n">${eur(T.inv)}</td><td class="n">${eur(T.val)}</td><td class="n">${T.val != null ? "100,00%" : "—"}</td>
+    <td class="n ${cls(T.plPct)}">${sgnPct(T.plPct)}</td><td class="n ${cls(T.pl)}">${sgnEur(T.pl)}</td><td class="n ${cls(T.rl)}">${sgnEur(T.rl)}</td><td class="n ${cls(T.day)}">${sgnPct(T.day)}</td></tr>
+    <tr><td class="sticky" colspan="9" style="background:var(--panel)">💰 P/G REALIZADAS (suma de todas las ventas del histórico)</td><td class="n ${cls(T.rl)}">${sgnEur(T.rl)}</td><td></td></tr>`;
+  renderTx();
+}
+$("portbody").addEventListener("click", e => {
+  if (e.target.closest("input")) return;
+  const rn = e.target.closest("[data-ren]"); if (rn) { renameAsset(rn.dataset.ren); return; }
+  const o = e.target.closest("[data-open]"); if (o) { window.open(tvUrl(o.dataset.open), "_blank"); return; }
+  const so = e.target.closest("[data-sort]"); if (so) { cycleSort(+so.dataset.sort); return; }
+  const gr = e.target.closest("tr.grow");
+  if (gr) { const g = groups[+gr.dataset.g]; g.open = g.open === false; save("wl_groups", groups); renderPort(); renderList(); }
+});
+$("portbody").addEventListener("contextmenu", e => { const r = e.target.closest("tr.arow"); if (r) showMenu(e, r.dataset.s); });
+$("portbody").addEventListener("dblclick", e => {
+  const r = e.target.closest("tr.arow"); if (r && !e.target.closest("input")) window.open(tvUrl(r.dataset.s), "_blank");
+});
+$("portbody").addEventListener("change", e => {
+  const t = e.target; if (!t.dataset || !t.dataset.f) return;
+  const s = t.dataset.s, f = t.dataset.f;
+  const MP = myPos(); MP[s] = MP[s] || {}; MP[s][f] = num(t.value);
+  save("wl_pos", pos);
+  setTimeout(() => {                        // repinta y conserva el foco en la casilla donde estés
+    const a = document.activeElement, key = a && a.dataset && a.dataset.f ? [a.dataset.s, a.dataset.f] : null;
+    renderPort(); renderList();
+    if (key) {
+      const el = [...document.querySelectorAll("#portbody input.cell")].find(i => i.dataset.s === key[0] && i.dataset.f === key[1]);
+      if (el) { el.focus(); if (el.select) el.select(); }
+    }
+  }, 0);
+});
+
+// ---------- Ancho del histórico (derecha de Cartera): arrastrar el borde, ⤢ ampliar, ✕ ocultar ----------
+let portW = load("wl_portw", 450); if (typeof portW !== "number" || !(portW >= 0)) portW = 450;
+function applyPortW() {
+  const hid = portW < 80;
+  $("portR").style.display = hid ? "none" : ""; if (!hid) $("portR").style.width = portW + "px";
+  $("pw-show").style.display = hid ? "" : "none";
+}
+function setPortW(w, keep) { portW = w; if (!keep) save("wl_portw", portW); applyPortW(); }
+(function () {
+  const sp = $("portSplit");
+  sp.addEventListener("pointerdown", e => {
+    e.preventDefault(); sp.classList.add("drag"); try { sp.setPointerCapture(e.pointerId); } catch(err) {}
+    const mv = ev => { const r = $("port").getBoundingClientRect(); const w = Math.round(r.right - ev.clientX - 3); setPortW(Math.max(0, Math.min(w, r.width - 260)), true); };
+    const up = () => { sp.classList.remove("drag"); sp.removeEventListener("pointermove", mv); sp.removeEventListener("pointerup", up); sp.removeEventListener("pointercancel", up); if (portW < 80) portW = 0; save("wl_portw", portW); applyPortW(); };
+    sp.addEventListener("pointermove", mv); sp.addEventListener("pointerup", up); sp.addEventListener("pointercancel", up);
+  });
+  sp.addEventListener("dblclick", () => setPortW(portW < 80 ? 450 : 0));
+  $("pw-hide").addEventListener("click", () => setPortW(0));
+  $("pw-show").addEventListener("click", () => setPortW(450));
+  $("pw-wide").addEventListener("click", () => { const wide = Math.round($("port").clientWidth * 0.75); setPortW(Math.abs(portW - wide) < 20 ? 450 : wide); });
+})();
+
+// ---------- Histórico de operaciones ----------
+const dfmt = d => { const [y, m, dd] = String(d).split("-"); return `${dd}/${m}/${(y || "").slice(2)}`; };
+function renderTx() {
+  const syms = groups.flatMap(g => g.items), key = syms.join("|"), sel = $("tx-s");
+  if (sel.dataset.k !== key) {
+    const v = sel.value;
+    sel.innerHTML = groups.map(g => `<optgroup label="${esc(g.name)}">${g.items.map(s => `<option value="${esc(s)}">${esc(lbl(s))}</option>`).join("")}</optgroup>`).join("");
+    sel.dataset.k = key; if (v && syms.includes(v)) sel.value = v;
+  }
+  const sorted = [...ctxs()].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id);
+  $("txbody").innerHTML = sorted.map(x => {
+    const r = TXC.rowRes[x.id] || {};
+    const pl = r.err ? `<span class="warn" title="${esc(r.err)}">⚠</span>` : (x.t === "S" && r.pl != null ? `<span class="${cls(r.pl)}">${sgnEur(r.pl)}</span>` : "");
+    return `<tr><td>${dfmt(x.d)}</td><td><b title="${esc(tvOnly(x.s))}">${esc(lbl(x.s))}</b></td>
+      <td class="${x.t === "B" ? "up" : "down"}">${x.t === "B" ? "Compra" : "Venta"}</td>
+      <td class="n">${nf(x.n, 0, 6)}</td><td class="n">${eur(x.a)}</td><td class="n">${pl}</td>
+      <td class="n"><button class="ghost" data-edit="${x.id}" title="Editar">✎</button><button class="ghost" data-del="${x.id}" title="Borrar">✕</button></td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="mute" style="padding:12px">Aún no hay operaciones.</td></tr>`;
+  const bad = Object.values(TXC.rowRes).filter(r => r.err).length;
+  $("txnote").innerHTML = `P/G realizadas: <b class="${cls(TXC.total)}">${sgnEur(ctxs().length ? TXC.total : null)}</b> · método: coste medio ponderado (importe de venta − coste medio de las acciones vendidas).<br>
+    Para vender, registra antes la compra original (aunque sea antigua).` +
+    (bad ? `<br><span class="warn">⚠ ${bad} operación(es) con problemas: pasa el ratón sobre el aviso.</span>` : "");
+}
+function saveTx() {
+  const s = $("tx-s").value, d = $("tx-d").value, t = $("tx-t").value, n = num($("tx-n").value), a = num($("tx-a").value);
+  if (!s || !d || !(n > 0) || a == null || a < 0) { uiAlert("Rellena activo, fecha, nº de acciones (mayor que 0) e importe total en €."); return; }
+  if (txEdit != null) { const i = txs.findIndex(x => x.id === txEdit); if (i >= 0) txs[i] = { ...txs[i], s, d, t, n, a }; }
+  else txs.push({ id: Math.max(0, ...txs.map(x => x.id)) + 1, p: curCart, s, d, t, n, a });
+  cancelTx(); save("wl_tx", txs); renderPort();
+}
+function cancelTx() {
+  txEdit = null; $("tx-n").value = ""; $("tx-a").value = "";
+  $("tx-ok").textContent = "+ Añadir operación"; $("tx-cancel").style.display = "none";
+}
+$("txbody").addEventListener("click", async e => {
+  const dl = e.target.closest("[data-del]"), ed = e.target.closest("[data-edit]");
+  if (dl && await uiConfirm("¿Borrar esta operación?")) { txs = txs.filter(x => x.id !== +dl.dataset.del); save("wl_tx", txs); renderPort(); }
+  if (ed) {
+    const x = txs.find(y => y.id === +ed.dataset.edit); if (!x) return;
+    const sel = $("tx-s");
+    if (![...sel.options].some(o => o.value === x.s)) { const o = document.createElement("option"); o.value = x.s; o.textContent = tvOnly(x.s).split(":").pop(); sel.appendChild(o); }
+    txEdit = x.id; sel.value = x.s; $("tx-d").value = x.d; $("tx-t").value = x.t; $("tx-n").value = x.n; $("tx-a").value = x.a;
+    $("tx-ok").textContent = "✓ Guardar cambios"; $("tx-cancel").style.display = "";
+  }
+});
+
+// ---------- Exportar a Excel ----------
+function exportXlsx() {
+  const PF = portfolio(), B = v => ({ v, b:true }), N = v => v == null ? null : { v: Math.round(v * 1e6) / 1e6 }, T = v => ({ v });
+  const rows = [["Lista", "Activo", "Nombre", "Moneda", "Precio", "Nº acciones", "Precio €", "Inversión €", "Valor €", "% cartera", "% P/G", "P/G €", "P/G realizada €", "% día"].map(B)];
+  groups.forEach((g, gi) => {
+    const G = PF.g[gi];
+    rows.push([B(g.name), B("TOTAL LISTA"), null, null, null, null, null, G.inv != null ? { v:G.inv, b:true } : null, G.val != null ? { v:G.val, b:true } : null,
+      G.pct != null ? { v:G.pct, b:true } : null, G.plPct != null ? { v:G.plPct, b:true } : null, G.pl != null ? { v:G.pl, b:true } : null,
+      G.rl != null ? { v:G.rl, b:true } : null, G.day != null ? { v:G.day, b:true } : null]);
+    orderedItems(g, PF).forEach(s => {
+      const R = PF.rows[s], q = quotes[s];
+      rows.push([T(g.name), T(tvOnly(s)), T(lbl(s)), T(q && q.cur || ""), N(q && q.price), N(R.sh), N(R.pe), N(R.inv), N(R.val),
+        N(PF.total > 0 && R.val != null ? R.val / PF.total * 100 : null), N(R.plPct), N(R.pl), N(R.rl), N(R.d)]);
+    });
+  });
+  const t = PF.T;
+  rows.push([B("TOTAL CARTERA"), null, null, null, null, null, null, t.inv != null ? { v:t.inv, b:true } : null, t.val != null ? { v:t.val, b:true } : null,
+    t.val != null ? { v:100, b:true } : null, t.plPct != null ? { v:t.plPct, b:true } : null, t.pl != null ? { v:t.pl, b:true } : null,
+    t.rl != null ? { v:t.rl, b:true } : null, t.day != null ? { v:t.day, b:true } : null]);
+  const ops = [["Fecha", "Activo", "Nombre", "Tipo", "Nº acciones", "Importe €", "P/G realizada €"].map(B)];
+  [...ctxs()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id).forEach(x => {
+    const r = TXC.rowRes[x.id] || {};
+    ops.push([T(x.d), T(tvOnly(x.s)), T(lbl(x.s)), T(x.t === "B" ? "Compra" : "Venta"), N(x.n), N(x.a), N(x.t === "S" && r.pl != null ? r.pl : null)]);
+  });
+  const bytes = xlsxBuild([
+    { name:"Cartera", widths:[18, 16, 30, 8, 12, 12, 12, 13, 13, 11, 10, 12, 15, 9], rows },
+    { name:"Operaciones", widths:[12, 16, 30, 9, 13, 13, 15], rows:ops }
+  ]);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = `cartera_${new Date().toLocaleDateString("sv-SE")}.xlsx`; a.click();
+}
+
+// ---------- Evolución de la cartera ----------
+let evoChart = null, evoData = null, evoToken = 0, evoKey = "";
+const evoCache = {};
+const dayOf = sec => new Date(sec * 1000).toISOString().slice(0, 10);
+// Si ya hay en memoria un histórico que cubre desde p1, se reutiliza (cambiar de periodo es instantáneo tras la primera carga)
+async function getHistRange(s, p1, p2) {
+  const c = evoCache[s], d1 = dayOf(p1);
+  if (c && c.p1 <= p1 && Date.now() - c.t < 10 * 60000) return { bars:c.v.bars.filter(b => b.time >= d1), cur:c.v.cur };
+  let lastErr;
+  for (const y of yahooCandidates(tvOnly(s), yahooOv)) {
+    try {
+      const r = await yahooChart(y, `period1=${p1}&period2=${p2}&interval=1d`);
+      const ts = r.timestamp || [], q = r.indicators.quote[0], off = r.meta.gmtoffset || 0, map = new Map();
+      for (let i = 0; i < ts.length; i++) {
+        if (q.close[i] == null) continue;
+        const time = new Date((ts[i] + off) * 1000).toISOString().slice(0, 10), cl = q.close[i];
+        map.set(time, { time, open:q.open[i] ?? cl, high:q.high[i] ?? cl, low:q.low[i] ?? cl, close:cl });
+      }
+      const bars = [...map.values()].sort((a, b) => a.time < b.time ? -1 : 1);
+      if (!bars.length) throw new Error("sin datos");
+      const v = { bars, cur:r.meta.currency }; evoCache[s] = { t:Date.now(), p1, v }; return v;
+    } catch(e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+function clearEvo() { if (evoChart) { try { evoChart.remove(); } catch(e) {} evoChart = null; } }
+async function loadEvo(force) {
+  const key = curCart + "|" + JSON.stringify(ctxs()) + "|" + JSON.stringify(yahooOv) + "|" + evoPer;
+  if (!force && evoData && key === evoKey) { drawEvoChart(); return; }
+  const token = ++evoToken, info = $("evoinfo");
+  const valid = ctxs().filter(x => x.n > 0 && x.a >= 0 && x.d);
+  if (!valid.length) { evoData = null; clearEvo(); info.textContent = "Añade operaciones (compras y ventas con fecha) en la tabla de esta cartera para ver su evolución."; return; }
+  const first = valid.reduce((m, x) => x.d < m ? x.d : m, valid[0].d), nowSec = Math.floor(Date.now() / 1000), cut = evoCutoff(evoPer, nowSec);
+  const start = cut && cut > first ? cut : first;       // solo se descarga y calcula desde el inicio del periodo elegido
+  const p1 = Math.floor(Date.parse(start + "T00:00:00Z") / 1000) - 10 * 86400, p2 = nowSec + 86400;
+  const syms = [...new Set(valid.map(x => x.s))], bars = {}, curOf = {}, failed = [];
+  let done = 0, k = 0;
+  info.textContent = `Cargando histórico 0/${syms.length}…`;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (k < syms.length) {
+      const s = syms[k++];
+      try { const r = await getHistRange(s, p1, p2); bars[s] = r.bars; curOf[s] = r.cur; }
+      catch(e) { failed.push(lbl(s) + " (" + (e.message || e) + ")"); }
+      info.textContent = `Cargando histórico ${++done}/${syms.length}…`;
+    }
+  }));
+  if (token !== evoToken) return;
+  const curs = [...new Set(Object.values(curOf).map(c => (c === "GBp" || c === "GBX") ? "GBP" : c).filter(c => c && c !== "EUR"))];
+  const fxS = {};
+  for (const c of curs) {
+    try { fxS[c] = (await getHistRange("FX:EUR" + c, p1, p2)).bars.map(b => ({ time:b.time, close:b.close })); }
+    catch(e) { failed.push("cambio EUR/" + c); }
+  }
+  if (token !== evoToken) return;
+  const dates = [...new Set(Object.values(bars).flatMap(b => b.map(x => x.time)))].sort();
+  evoData = buildSeries(valid, bars, curOf, fxS, dates, start);
+  evoData.failed = failed; evoData.start = start; evoData.first = first; evoKey = key;
+  drawEvoChart();
+}
+function drawEvoChart() {
+  clearEvo();
+  if (!evoData) return;
+  const D = aggEvo(evoData, evoIv), info = $("evoinfo");
+  if (!D.cost.length) { info.textContent = "No hay datos de precios para ese periodo."; return; }
+  if (!window.LightweightCharts) { info.textContent = "No se pudo cargar la librería de gráficos."; return; }
+  const m = $("evo-mode").value;
+  evoChart = LightweightCharts.createChart($("evochart"), {
+    layout:{ background:{ color:"#131722" }, textColor:"#d1d4dc" }, grid:{ vertLines:{ color:"#1e222d" }, horzLines:{ color:"#1e222d" } },
+    rightPriceScale:{ borderColor:"#2a2e39" }, timeScale:{ borderColor:"#2a2e39" }, autoSize:true });
+  let mainSeries;
+  if (m === "pl") {
+    mainSeries = evoChart.addBaselineSeries({ baseValue:{ type:"price", price:0 }, lineWidth:2,
+      topLineColor:"#26a69a", topFillColor1:"#26a69a55", topFillColor2:"#26a69a11", bottomLineColor:"#ef5350", bottomFillColor1:"#ef535011", bottomFillColor2:"#ef535055" });
+    mainSeries.setData(D.pl);
+  } else {
+    if (m === "candle") {
+      mainSeries = evoChart.addCandlestickSeries({ upColor:"#26a69a", downColor:"#ef5350", borderVisible:false, wickUpColor:"#26a69a", wickDownColor:"#ef5350" });
+      mainSeries.setData(D.candles);
+    } else {
+      mainSeries = evoChart.addLineSeries({ color:"#2962ff", lineWidth:2 });
+      mainSeries.setData(D.candles.map(c => ({ time:c.time, value:c.close })));
+    }
+    const cl = evoChart.addLineSeries({ color:"#ff9800", lineWidth:2, lineStyle:2, priceLineVisible:false, lastValueVisible:false });
+    cl.setData(D.cost);
+  }
+  evoChart.timeScale().fitContent();
+  evoChart.priceScale("right").applyOptions({ autoScale:true }); syncEvoAuto();
+  const evoDays = D.cost.map(x => ({ tsl: Date.parse(x.time + "T00:00:00Z") / 1000 }));   // el eje del gráfico tiene todos los días de la serie de coste
+  measureFor($("evochart")).bind(evoChart, mainSeries, { getData: () => evoDays, fmt: v => nf(v) + " €", pct: m !== "pl" });
+  const lastC = D.candles.length ? D.candles[D.candles.length - 1].close : 0, lastCost = D.cost[D.cost.length - 1].value, lastPl = D.pl[D.pl.length - 1].value;
+  info.innerHTML = `Periodo <b>${evoPer}</b> · velas de <b>${EVO_IV[evoIv]}</b> · desde <b>${dfmt(D.start)}</b>${D.start === D.first ? " (primera operación)" : ""} · Valor actual: <b>${eur(lastC)}</b> · Coste de lo que tienes: <b>${eur(lastCost)}</b> ·
+    P/G total (latente + realizada): <b class="${cls(lastPl)}">${sgnEur(lastPl)}</b><br>
+    ${m === "pl" ? "Verde/rojo = ganancia/pérdida total acumulada." : "Línea naranja discontinua = coste de lo que tienes en cada momento. Las subidas por compras nuevas no son ganancias."}
+    Los máximos y mínimos de las velas son aproximados (suma de los de cada activo).` +
+    (D.missing.length ? `<br><span class="warn">⚠ Sin precio o cambio para: ${D.missing.map(s => esc(lbl(s))).join(", ")} (no se cuentan).</span>` : "") +
+    (D.failed.length ? `<br><span class="warn">⚠ No se pudo descargar: ${D.failed.map(esc).join("; ")}.</span>` : "");
+}
+$("evo-mode").addEventListener("change", () => { if (evoData) drawEvoChart(); });
+
+// Barras de periodo y de vela de Evolución + escala automática
+function renderEvoBars() {
+  $("evoperbar").innerHTML = Object.keys(EVO_PERIODS).map(k => `<button class="${k === evoPer ? "on" : ""}" data-ep="${k}" title="${EVO_TIP[k]}">${k}</button>`).join("");
+  $("evoivbar").innerHTML = Object.keys(EVO_IV).map(k => `<button class="${k === evoIv ? "on" : ""}" data-ei="${k}" title="Cada vela agrupa ${EVO_IV[k]}">${EVO_IV[k]}</button>`).join("");
+}
+function setEvoPeriod(k) { evoPer = k; evoIv = EVO_DEF_IV[k]; save("wl_evoper", evoPer); save("wl_evoiv", evoIv); renderEvoBars(); loadEvo(false); }
+function setEvoIv(k) { evoIv = k; save("wl_evoiv", evoIv); renderEvoBars(); if (evoData) drawEvoChart(); }
+$("evoperbar").addEventListener("click", e => { const b = e.target.closest("[data-ep]"); if (b) setEvoPeriod(b.dataset.ep); });
+$("evoivbar").addEventListener("click", e => { const b = e.target.closest("[data-ei]"); if (b) setEvoIv(b.dataset.ei); });
+function syncEvoAuto() {
+  let a = true;
+  try { if (evoChart) a = evoChart.priceScale("right").options().autoScale !== false; } catch(e) {}
+  $("evo-auto").classList.toggle("on", a);
+}
+$("evo-auto").addEventListener("click", () => {
+  if (!evoChart) return;
+  const on = $("evo-auto").classList.contains("on");
+  evoChart.priceScale("right").applyOptions({ autoScale: !on }); syncEvoAuto();
+});
+["mouseup", "touchend", "wheel", "dblclick"].forEach(ev => $("evochart").addEventListener(ev, () => setTimeout(syncEvoAuto, 80)));
+
+function setView(v) {
+  view = v; save("wl_view", v);
+  if (v === "port" || v === "evo") { lastSub = v; save("wl_sub", v); }
+  $("app").style.display = v === "chart" ? "flex" : "none";
+  $("port").style.display = v === "port" ? "flex" : "none";
+  $("evo").style.display = v === "evo" ? "flex" : "none";
+  $("tab-chart").classList.toggle("on", v === "chart"); $("tab-port").classList.toggle("on", v !== "chart");
+  renderCartNav();
+  if (v === "port") renderPort(); else if (v === "evo") loadEvo(false); else { renderList(); drawChart(); }
+}
+function openCart() { setView(lastSub); }
+
+// ---------- Carteras (varias, cada una con sus operaciones y su evolución) ----------
+function renderCartNav() {
+  $("cartnav").style.display = (view === "port" || view === "evo") ? "flex" : "none";
+  $("carttabs").innerHTML = carteras.map(c => `<button class="ctab ${c.id === curCart ? "on" : ""}" data-c="${c.id}">${esc(c.name)}</button>`).join("");
+  $("cartsub").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.sub === view));
+  $("cart-del").style.display = carteras.length > 1 ? "" : "none";
+}
+function setCart(id) {
+  if (!carteras.some(c => c.id === id)) return;
+  curCart = id; save("wl_cart", id); cancelTx(); renderCartNav();
+  if (view === "evo") loadEvo(false); else renderPort();
+}
+$("carttabs").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) setCart(+b.dataset.c); });
+$("carttabs").addEventListener("dblclick", e => { if (e.target.closest("[data-c]")) $("cart-ren").click(); });
+$("cartsub").addEventListener("click", e => { const b = e.target.closest("[data-sub]"); if (b) setView(b.dataset.sub); });
+$("cart-add").addEventListener("click", async () => {
+  const n = await uiPrompt("Nombre de la nueva cartera", "Cartera " + (carteras.length + 1), "Cada cartera tiene sus propias operaciones y su gráfico de evolución.");
+  if (!n || !n.trim()) return;
+  const id = Math.max(0, ...carteras.map(c => c.id)) + 1;
+  carteras.push({ id, name: n.trim() }); save("wl_carts", carteras); setCart(id);
+});
+$("cart-ren").addEventListener("click", async () => {
+  const c = carteras.find(x => x.id === curCart), n = await uiPrompt("Nuevo nombre de la cartera", c.name);
+  if (!n || !n.trim()) return;
+  c.name = n.trim(); save("wl_carts", carteras); renderCartNav();
+});
+$("cart-del").addEventListener("click", async () => {
+  if (carteras.length < 2) return;
+  const c = carteras.find(x => x.id === curCart), n = txs.filter(x => cartOf(x) === curCart).length;
+  if (!await uiConfirm(`¿Borrar la cartera «${c.name}» y sus ${n} operaciones? No se puede deshacer (puedes guardar antes una copia con ⤓).`)) return;
+  txs = txs.filter(x => cartOf(x) !== curCart); delete pos[curCart];
+  carteras = carteras.filter(x => x.id !== curCart);
+  save("wl_tx", txs); save("wl_pos", pos); save("wl_carts", carteras);
+  setCart(carteras[0].id);
+});
+
+// ---------- Diálogos propios (prompt/alert/confirm se bloquean en vistas previas y no mostraban nada) ----------
+let activeClose = null;
+function modal(html, setup) {
+  return new Promise(resolve => {
+    if (activeClose) activeClose(null);
+    const ov = document.createElement("div"); ov.className = "ovl";
+    ov.innerHTML = `<div class="dlg">${html}</div>`;
+    document.body.appendChild(ov);
+    const close = v => { if (activeClose === close) activeClose = null; ov.remove(); resolve(v); };
+    activeClose = close;
+    ov.addEventListener("mousedown", e => { if (e.target === ov) close(null); });
+    setup(ov.querySelector(".dlg"), close);
+  });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && activeClose) activeClose(null); });
+const uiAlert = msg => modal(`<p>${esc(msg)}</p><div class="row end"><button data-k="ok">Aceptar</button></div>`,
+  (b, close) => { const k = b.querySelector("[data-k=ok]"); k.onclick = () => close(true); k.focus(); });
+const uiConfirm = msg => modal(`<p>${esc(msg)}</p><div class="row end"><button class="ghost" data-k="no">Cancelar</button><button data-k="ok">Aceptar</button></div>`,
+  (b, close) => { b.querySelector("[data-k=no]").onclick = () => close(false); const k = b.querySelector("[data-k=ok]"); k.onclick = () => close(true); k.focus(); });
+const uiPrompt = (title, value = "", hint = "") => modal(
+  `<h3>${esc(title)}</h3>${hint ? `<p class="mute">${esc(hint)}</p>` : ""}<input type="text" id="dlg-in" value="${esc(value)}"><div class="row end"><button class="ghost" data-k="no">Cancelar</button><button data-k="ok">Aceptar</button></div>`,
+  (b, close) => {
+    const i = b.querySelector("#dlg-in"); i.focus(); i.select();
+    i.onkeydown = e => { if (e.key === "Enter") close(i.value.trim()); };
+    b.querySelector("[data-k=no]").onclick = () => close(null); b.querySelector("[data-k=ok]").onclick = () => close(i.value.trim());
+  });
+const uiChoose = (title, items, hint = "") => modal(
+  `<h3>${esc(title)}</h3>${hint ? `<p class="mute">${esc(hint)}</p>` : ""}${items.map((x, k) => `<button class="opt" data-k="${k}">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</button>`).join("")}<div class="row end"><button class="ghost" data-k="x">Cancelar</button></div>`,
+  (b, close) => { b.addEventListener("click", e => { const t = e.target.closest("[data-k]"); if (t) close(t.dataset.k === "x" ? null : items[+t.dataset.k].value); }); });
+
+// ---------- Fuente de datos de un activo: ticker de Yahoo, enlace de Yahoo y enlace de información ----------
+async function openSource(s) {
+  const auto = yahooCandidates(tvOnly(s), {}).join(" / ") || "ninguno", cur = yahooOv[s] || "";
+  await modal(`
+    <h3>🔗 Fuente de datos · ${esc(lbl(s))}</h3>
+    <p class="mute">Ticker de Yahoo ahora: <b>${esc(cur || auto)}</b> (${cur ? "manual" : "automático"}). Se usa para el precio y para el gráfico de Yahoo.</p>
+    <label>Ticker de Yahoo, enlace de Yahoo, ISIN o nombre</label>
+    <div class="row"><input type="text" id="src-y" value="${esc(cur)}" placeholder="SAN.MC · https://finance.yahoo.com/quote/SAN.MC · ES0113900J37"><button id="src-find">Buscar</button></div>
+    <div id="src-res"></div>
+    <div id="src-msg" class="warn" style="margin-top:6px"></div>
+    <label>Enlace de información (Rankia, Morningstar, Investing…): se abre con doble clic</label>
+    <input type="text" id="src-l" value="${esc(infoLinks[s] || "")}" placeholder="https://…">
+    <div class="row end"><button class="ghost" id="src-no">Cancelar</button><button id="src-ok">Guardar</button></div>`,
+  (b, close) => {
+    const Y = b.querySelector("#src-y"), R = b.querySelector("#src-res"), M = b.querySelector("#src-msg"), OK = b.querySelector("#src-ok");
+    let force = false, found = [];
+    b.querySelector("#src-no").onclick = () => close(false);
+    Y.oninput = () => { force = false; OK.textContent = "Guardar"; };
+    Y.onkeydown = e => { if (e.key === "Enter") OK.click(); };
+    b.querySelector("#src-find").onclick = async () => {
+      const t = Y.value.trim(); if (!t) return;
+      const direct = /^https?:\/\//i.test(t) ? parseYahooInput(t) : null;
+      if (direct) { Y.value = direct; return; }
+      R.textContent = "Buscando…"; M.textContent = "";
+      try {
+        found = await yahooSearch(t);
+        R.innerHTML = found.length ? found.map((x, k) => `<button class="opt" data-k="${k}">${esc(x.symbol)} — ${esc(x.name)}<small>${esc(x.type)} · ${esc(x.exch)}</small></button>`).join("") : '<p class="mute">Sin resultados.</p>';
+      } catch(e) { R.textContent = ""; M.textContent = "No pude buscar: " + (e.message || e); }
+    };
+    R.onclick = e => { const t = e.target.closest("[data-k]"); if (t && found[+t.dataset.k]) { Y.value = found[+t.dataset.k].symbol; R.innerHTML = ""; force = false; OK.textContent = "Guardar"; } };
+    OK.onclick = async () => {
+      const raw = Y.value.trim(), link = b.querySelector("#src-l").value.trim();
+      let tk = "";
+      if (raw) {
+        if (isinOk(raw.toUpperCase()) || /\s/.test(raw)) { M.textContent = "Eso parece un ISIN o un nombre: pulsa «Buscar» y elige un resultado."; return; }
+        tk = parseYahooInput(raw);
+        if (!tk) { M.textContent = "Para el precio hace falta un ticker o un enlace de Yahoo. El enlace de Rankia u otras webs va en el campo de abajo."; return; }
+      }
+      if (link && !safeUrl(link)) { M.textContent = "El enlace de información no parece una dirección web válida."; return; }
+      if (tk && !force) {
+        M.textContent = "Comprobando " + tk + " en Yahoo…"; OK.disabled = true;
+        try { const r = await yahooChart(tk, "interval=1d&range=5d"); if (!Number.isFinite(r.meta.regularMarketPrice)) throw new Error("sin precio"); M.textContent = ""; }
+        catch(e) { OK.disabled = false; force = true; OK.textContent = "Guardar igualmente"; M.textContent = `Yahoo no devuelve datos para «${tk}» (${e.message || e}). Revisa el ticker o pulsa «Guardar igualmente».`; return; }
+        OK.disabled = false;
+      }
+      if (tk) yahooOv[s] = tk; else delete yahooOv[s];
+      const u = safeUrl(link); if (u) infoLinks[s] = u; else delete infoLinks[s];
+      save("wl_yahoo", yahooOv); save("wl_links", infoLinks);
+      Object.keys(histCache).forEach(k => { if (k.startsWith(s + "|")) delete histCache[k]; });
+      close(true);
+      refreshQuotes(); renderList(); if (s === current) drawChart();
+    };
+  });
+}
+
+// ---------- Alertas de precio (se comprueban en cada actualización mientras la página esté abierta) ----------
+const fmtP = v => v == null ? "—" : v.toLocaleString("es-ES", { maximumFractionDigits:6 });
+const BASE_TITLE = document.title;
+let alertsRerender = null;
+function updateAlertBadge() { const n = alerts.filter(a => a.on).length; $("alcount").textContent = n ? ` (${n})` : ""; }
+const TOAST_MS = 8000;                       // el aviso se cierra solo a los 8 s (se pausa con el ratón encima)
+function toast(text, s) {
+  let host = $("toasts");
+  if (!host) { host = document.createElement("div"); host.id = "toasts"; document.body.appendChild(host); }
+  const t = document.createElement("div"); t.className = "toast";
+  t.innerHTML = `<span>${esc(text)}</span><span class="x" title="Cerrar">✕</span><i class="bar"></i>`;
+  let left = TOAST_MS, t0 = Date.now(), timer = null;
+  const close = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
+  const arm = () => { t0 = Date.now(); clearTimeout(timer); timer = setTimeout(close, left); };
+  t.onclick = e => {
+    if (!(e.target.classList && e.target.classList.contains("x")) && s) { current = s; save("wl_cur", s); setView("chart"); }
+    clearTimeout(timer); t.remove();
+  };
+  t.addEventListener("mouseenter", () => { clearTimeout(timer); left = Math.max(1500, left - (Date.now() - t0)); t.classList.add("hold"); });
+  t.addEventListener("mouseleave", () => { t.classList.remove("hold"); arm(); });
+  host.appendChild(t); arm();
+}
+function beep() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start();
+    setTimeout(() => { try { o.stop(); ctx.close(); } catch(e) {} }, 450);
+  } catch(e) {}
+}
+function notifyAlert(a) {
+  const up = (a.rep || a.dir === "cross") ? a.side === "above" : a.dir === "above";
+  const txt = `${lbl(a.s)}: ${(a.rep || a.dir === "cross") ? (up ? "ha cruzado al alza" : "ha cruzado a la baja") : (up ? "ha llegado o superado" : "ha bajado hasta")} ${fmtP(a.price)} (ahora ${fmtP(a.firedPrice)})`;
+  toast("🔔 " + txt, a.s); beep();
+  try { if (window.Notification && Notification.permission === "granted") new Notification("Alerta de precio", { body: txt }); } catch(e) {}
+  try { document.title = "🔔 " + BASE_TITLE; } catch(e) {}
+}
+function runAlerts() {
+  const fired = evalAlerts(alerts, quotes, Date.now());
+  if (!fired.length) return;
+  save("wl_alerts", alerts); updateAlertBadge();
+  fired.forEach(notifyAlert);
+  if (alertsRerender) alertsRerender();
+}
+document.addEventListener("click", () => { try { if (document.title !== BASE_TITLE) document.title = BASE_TITLE; } catch(e) {} });
+
+function openAlerts(sel) {
+  const syms = [...new Set(groups.flatMap(g => g.items))];
+  if (!syms.length) { uiAlert("Añade primero algún activo a la lista."); return; }
+  let cs = sel && syms.includes(sel) ? sel : (current && syms.includes(current) ? current : syms[0]), msg = "", warnKey = "";
+  return modal("", (box, close) => {
+    const draw = () => {
+      const q = quotes[cs], perm = window.Notification ? Notification.permission : "unsupported";
+      const rows = [...alerts].sort((a, b) => b.id - a.id).map(a => `<tr>
+        <td><b>${esc(lbl(a.s))}</b></td><td>${a.dir === "cross" ? "↕ cruza" : a.dir === "above" ? "≥ sube a" : "≤ baja a"} <b>${fmtP(a.price)}</b>${a.rep ? ' <span title="Se repite cada vez, hasta que la canceles">🔁</span>' : ""}</td>
+        <td>${a.on ? '<span class="up">Activa</span>' + (a.n ? ` · ${a.n} ${a.n === 1 ? "vez" : "veces"}, última ${new Date(a.firedAt).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })} a ${fmtP(a.firedPrice)}` : a.firedAt ? " · última " + new Date(a.firedAt).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) + " a " + fmtP(a.firedPrice) : "") : a.firedAt ? "Saltó " + new Date(a.firedAt).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) + " a " + fmtP(a.firedPrice) : "Desactivada"}</td>
+        <td style="text-align:right">${a.on ? `<button class="ghost" data-off="${a.id}" title="Pausar (sin borrarla)">⏸</button>` : `<button class="ghost" data-re="${a.id}" title="Volver a activar">↻</button>`}<button class="ghost" data-del="${a.id}" title="Borrar">✕</button></td></tr>`).join("");
+      box.innerHTML = `
+        <h3>🔔 Alertas de precio</h3>
+        <label>Activo</label><select id="al-s">${syms.map(s => `<option value="${esc(s)}" ${s === cs ? "selected" : ""}>${esc(lbl(s))}</option>`).join("")}</select>
+        <p class="mute">Precio actual: <b>${q && Number.isFinite(q.price) ? fmtP(q.price) + " " + esc(q.cur || "") : "sin datos"}</b> (pon el precio en esa misma moneda)</p>
+        <div class="row"><select id="al-d" style="width:60%"><option value="above">Cuando suba hasta (≥)</option><option value="below">Cuando baje hasta (≤)</option><option value="cross">Cuando cruce ese valor (en cualquier sentido)</option></select>
+          <input type="text" id="al-p" inputmode="decimal" placeholder="Precio"><button id="al-ok">Crear</button></div>
+        <label style="display:block;margin-top:6px"><input type="checkbox" id="al-rep"> Repetir cada vez que lo cruce, hasta que la cancele (⏸ pausar o ✕ borrar)</label>
+        <div class="warn" id="al-msg" style="margin-top:6px">${esc(msg)}</div>
+        ${alerts.length ? `<table><thead><tr><th>Activo</th><th>Condición</th><th>Estado</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mute">Aún no hay alertas.</p>'}
+        <p class="mute" style="margin-top:12px">Se comprueban cada minuto <b>solo mientras esta página esté abierta</b> (puede estar en segundo plano). Las normales saltan una vez (con ↻ las reactivas); las de «repetir» saltan cada vez que el precio cruza el valor, hasta que las pauses o borres.</p>
+        <div class="row end">${perm === "default" ? '<button class="ghost" id="al-notif">Activar avisos del navegador</button>' : perm === "denied" ? '<span class="mute">Avisos del navegador bloqueados</span>' : ""}<button id="al-close">Cerrar</button></div>`;
+    };
+    alertsRerender = draw; draw();
+    box.addEventListener("change", e => { if (e.target.id === "al-s") { cs = e.target.value; msg = ""; draw(); } });
+    box.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "al-p") box.querySelector("#al-ok").click(); });
+    box.addEventListener("click", e => {
+      const t = e.target;
+      if (t.id === "al-close") { close(true); return; }
+      if (t.id === "al-notif") { try { Notification.requestPermission().then(draw); } catch(err) {} return; }
+      if (t.dataset && t.dataset.del) { alerts = alerts.filter(a => a.id !== +t.dataset.del); save("wl_alerts", alerts); updateAlertBadge(); renderList(); draw(); return; }
+      if (t.dataset && t.dataset.off) { const a = alerts.find(x => x.id === +t.dataset.off); if (a) { a.on = false; delete a.side; save("wl_alerts", alerts); updateAlertBadge(); renderList(); draw(); } return; }
+      if (t.dataset && t.dataset.re) { const a = alerts.find(x => x.id === +t.dataset.re); if (a) { a.on = true; delete a.side; delete a.firedAt; delete a.firedPrice; save("wl_alerts", alerts); updateAlertBadge(); renderList(); draw(); } return; }
+      if (t.id === "al-ok") {
+        const dir = box.querySelector("#al-d").value, price = num(box.querySelector("#al-p").value), q = quotes[cs], rep = box.querySelector("#al-rep").checked;
+        if (!(price > 0)) { msg = "Escribe un precio mayor que 0."; draw(); return; }
+        const already = !rep && dir !== "cross" && q && Number.isFinite(q.price) && (dir === "above" ? q.price >= price : q.price <= price), key = cs + dir + price;
+        if (already && warnKey !== key) { warnKey = key; msg = "El precio actual ya cumple esa condición: saltaría en la próxima actualización. Pulsa «Crear» otra vez si la quieres igualmente."; draw(); box.querySelector("#al-p").value = fmtP(price); return; }
+        const na = { id: Math.max(0, ...alerts.map(a => a.id)) + 1, s:cs, dir, price, on:true, created:Date.now() };
+        if (rep) na.rep = true;
+        if ((rep || dir === "cross") && q && Number.isFinite(q.price)) na.side = q.price >= price ? "above" : "below";
+        alerts.push(na);
+        try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch(err) {}
+        save("wl_alerts", alerts); updateAlertBadge(); renderList(); msg = ""; warnKey = ""; draw();
+      }
+    });
+  }).then(() => { alertsRerender = null; });
+}
+
+// ---------- Arranque ----------
+function initUI() {
+  $("mode").value = mode;
+  try { if (!$("tx-d").value) $("tx-d").value = new Date().toLocaleDateString("sv-SE"); } catch(e) {}
+  renderGroupSel(); renderInd(); renderBars(); renderEvoBars(); applyPortW(); updateAlertBadge(); setView(view);
+}
+initUI();
+refreshQuotes(); setInterval(refreshQuotes, REFRESH_MS);
+</script>
+</body>
+</html>
