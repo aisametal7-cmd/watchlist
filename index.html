@@ -259,7 +259,7 @@
     <span class="bgrp"><span class="lab">Periodo</span><span class="seg" id="evoperbar"></span></span>
     <span class="bgrp"><span class="lab">Vela</span><span class="seg" id="evoivbar"></span></span>
     <span class="seg"><button id="evo-auto" class="on" title="Escala de precio automática (como la A de TradingView). Se desactiva sola si arrastras la escala; doble clic en la escala para volver a automática">A</button></span>
-    <button onclick="loadEvo(true)" title="Volver a descargar los precios y recalcular">↻ Recalcular</button>
+    <button onclick="loadEvo(true)" title="Descargar de nuevo todo el histórico (ignora lo guardado) y recalcular">↻ Recalcular</button>
   </div>
   <div id="evoinfo">—</div>
   <div id="evochart"></div>
@@ -1482,10 +1482,34 @@ function exportXlsx() {
 let evoChart = null, evoData = null, evoToken = 0, evoKey = "";
 const evoCache = {};
 const dayOf = sec => new Date(sec * 1000).toISOString().slice(0, 10);
-// Si ya hay en memoria un histórico que cubre desde p1, se reutiliza (cambiar de periodo es instantáneo tras la primera carga)
-async function getHistRange(s, p1, p2) {
-  const c = evoCache[s], d1 = dayOf(p1);
-  if (c && c.p1 <= p1 && Date.now() - c.t < 10 * 60000) return { bars:c.v.bars.filter(b => b.time >= d1), cur:c.v.cur };
+const DAY_MS = 86400000, FULL_REFRESH_MS = 7 * DAY_MS, OVERLAP_DAYS = 6;
+let evoStats = { full:0, inc:0, hit:0, stale:0 }, evoForceFull = false;
+
+// ----- Caché persistente (IndexedDB): histórico diario por activo; solo se descarga lo que falta -----
+let idbP = null;
+function idb() {
+  if (idbP) return idbP;
+  idbP = new Promise((res, rej) => {
+    try {
+      const rq = indexedDB.open("wl_cache", 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore("hist", { keyPath: "s" });
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); rq.onblocked = () => rej(new Error("bloqueada"));
+    } catch(e) { rej(e); }
+  });
+  idbP.catch(() => { idbP = null; });
+  return idbP;
+}
+async function idbGet(s) {
+  try { const db = await idb(); return await new Promise(res => { const r = db.transaction("hist").objectStore("hist").get(s); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
+  catch(e) { return null; }
+}
+async function idbPut(rec) {
+  try { const db = await idb(); await new Promise(res => { const tx = db.transaction("hist", "readwrite"); tx.objectStore("hist").put(rec); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; }); } catch(e) {}
+}
+async function idbClear() { try { const db = await idb(); await new Promise(res => { const tx = db.transaction("hist", "readwrite"); tx.objectStore("hist").clear(); tx.oncomplete = res; tx.onerror = res; }); } catch(e) {} }
+
+// Descarga de velas diarias de Yahoo para un activo entre p1 y p2 (segundos)
+async function fetchDaily(s, p1, p2) {
   let lastErr;
   for (const y of yahooCandidates(tvOnly(s), yahooOv)) {
     try {
@@ -1498,10 +1522,54 @@ async function getHistRange(s, p1, p2) {
       }
       const bars = [...map.values()].sort((a, b) => a.time < b.time ? -1 : 1);
       if (!bars.length) throw new Error("sin datos");
-      const v = { bars, cur:r.meta.currency }; evoCache[s] = { t:Date.now(), p1, v }; return v;
+      return { bars, cur:r.meta.currency };
     } catch(e) { lastErr = e; }
   }
   throw lastErr;
+}
+// ¿Cambiaron los precios pasados (split, ajuste)? Compara los días que se solapan, salvo el último guardado
+function pricesChanged(oldBars, newBars) {
+  const old = new Map(oldBars.map(b => [b.time, b.close])), lastD = oldBars.length ? oldBars[oldBars.length - 1].time : "";
+  return newBars.some(b => { const o = old.get(b.time); return o != null && b.time < lastD && o !== 0 && Math.abs(b.close - o) / Math.abs(o) > 0.005; });
+}
+// Histórico diario de s desde p1: usa lo guardado y descarga solo los días que faltan
+async function getHistRange(s, p1, p2) {
+  const c = evoCache[s], d1 = dayOf(p1), fin = (bars, cur) => ({ bars:bars.filter(b => b.time >= d1), cur });
+  if (c && c.p1 <= p1 && Date.now() - c.t < 10 * 60000 && !evoForceFull) { evoStats.hit++; return fin(c.v.bars, c.v.cur); }
+  const rec = evoForceFull ? null : await idbGet(s);
+  let full = !rec || !rec.bars || !rec.bars.length || rec.from > d1 || Date.now() - (rec.full || 0) > FULL_REFRESH_MS;
+  let out = null;
+  if (!full) {
+    const lastD = rec.bars[rec.bars.length - 1].time, ov = dayOf(Date.parse(lastD + "T00:00:00Z") / 1000 - OVERLAP_DAYS * 86400);
+    try {
+      const nv = await fetchDaily(s, Math.floor(Date.parse(ov + "T00:00:00Z") / 1000), p2);
+      if (pricesChanged(rec.bars, nv.bars)) full = true;              // split o ajuste: se rehace entero
+      else {
+        const bars = rec.bars.filter(b => b.time < ov).concat(nv.bars.filter(b => b.time >= ov));
+        out = { s, cur:nv.cur || rec.cur, from:rec.from, bars, fetched:Date.now(), full:rec.full }; evoStats.inc++;
+      }
+    } catch(e) {
+      if (rec.bars.length) { out = rec; evoStats.stale++; }           // sin red: se usa lo guardado
+      else throw e;
+    }
+  }
+  if (full) {
+    const from = rec && rec.from && rec.from < d1 ? rec.from : d1;
+    const nv = await fetchDaily(s, Math.floor(Date.parse(from + "T00:00:00Z") / 1000) - 0, p2);
+    out = { s, cur:nv.cur, from, bars:nv.bars, fetched:Date.now(), full:Date.now() }; evoStats.full++;
+  }
+  if (out !== rec) idbPut(out);
+  evoCache[s] = { t:Date.now(), p1:Math.floor(Date.parse(out.from + "T00:00:00Z") / 1000), v:{ bars:out.bars, cur:out.cur } };
+  return fin(out.bars, out.cur);
+}
+function evoStatTxt() {
+  const S = evoStats, tot = S.full + S.inc + S.hit + S.stale; if (!tot) return "";
+  const bits = [];
+  if (S.hit) bits.push(`${S.hit} ya en memoria`);
+  if (S.inc) bits.push(`${S.inc} actualizados (solo los días nuevos)`);
+  if (S.full) bits.push(`${S.full} descargados enteros`);
+  if (S.stale) bits.push(`<span class="warn">${S.stale} sin conexión: se usan los datos guardados</span>`);
+  return `<br><span class="mute">Datos: ${bits.join(" · ")}.</span>`;
 }
 function clearEvo() { if (evoChart) { try { evoChart.remove(); } catch(e) {} evoChart = null; } }
 async function loadEvo(force) {
@@ -1515,6 +1583,8 @@ async function loadEvo(force) {
   const p1 = Math.floor(Date.parse(start + "T00:00:00Z") / 1000) - 10 * 86400, p2 = nowSec + 86400;
   const syms = [...new Set(valid.map(x => x.s))], bars = {}, curOf = {}, failed = [];
   let done = 0, k = 0;
+  evoStats = { full:0, inc:0, hit:0, stale:0 };
+  if (force) { Object.keys(evoCache).forEach(k2 => delete evoCache[k2]); evoForceFull = true; }
   info.textContent = `Cargando histórico 0/${syms.length}…`;
   await Promise.all([0, 1, 2].map(async () => {
     while (k < syms.length) {
@@ -1524,13 +1594,14 @@ async function loadEvo(force) {
       info.textContent = `Cargando histórico ${++done}/${syms.length}…`;
     }
   }));
-  if (token !== evoToken) return;
+  if (token !== evoToken) { evoForceFull = false; return; }
   const curs = [...new Set(Object.values(curOf).map(c => (c === "GBp" || c === "GBX") ? "GBP" : c).filter(c => c && c !== "EUR"))];
   const fxS = {};
   for (const c of curs) {
     try { fxS[c] = (await getHistRange("FX:EUR" + c, p1, p2)).bars.map(b => ({ time:b.time, close:b.close })); }
     catch(e) { failed.push("cambio EUR/" + c); }
   }
+  evoForceFull = false;
   if (token !== evoToken) return;
   const dates = [...new Set(Object.values(bars).flatMap(b => b.map(x => x.time)))].sort();
   evoData = buildSeries(valid, bars, curOf, fxS, dates, start);
@@ -1571,7 +1642,7 @@ function drawEvoChart() {
   info.innerHTML = `Periodo <b>${evoPer}</b> · velas de <b>${EVO_IV[evoIv]}</b> · desde <b>${dfmt(D.start)}</b>${D.start === D.first ? " (primera operación)" : ""} · Valor actual: <b>${eur(lastC)}</b> · Coste de lo que tienes: <b>${eur(lastCost)}</b> ·
     P/G total (latente + realizada): <b class="${cls(lastPl)}">${sgnEur(lastPl)}</b><br>
     ${m === "pl" ? "Verde/rojo = ganancia/pérdida total acumulada." : "Línea naranja discontinua = coste de lo que tienes en cada momento. Las subidas por compras nuevas no son ganancias."}
-    Los máximos y mínimos de las velas son aproximados (suma de los de cada activo).` +
+    Los máximos y mínimos de las velas son aproximados (suma de los de cada activo).` + evoStatTxt() +
     (D.missing.length ? `<br><span class="warn">⚠ Sin precio o cambio para: ${D.missing.map(s => esc(lbl(s))).join(", ")} (no se cuentan).</span>` : "") +
     (D.failed.length ? `<br><span class="warn">⚠ No se pudo descargar: ${D.failed.map(esc).join("; ")}.</span>` : "");
 }
