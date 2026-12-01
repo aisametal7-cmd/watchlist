@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi watchlist V11</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#131722">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Watchlist">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <style>
   :root { --bg:#131722; --panel:#1e222d; --line:#2a2e39; --txt:#d1d4dc; --acc:#2962ff; --up:#26a69a; --down:#ef5350; --mute:#8a8f9c; }
   * { box-sizing:border-box; }
@@ -1905,6 +1912,12 @@ function initUI() {
 }
 initUI();
 refreshQuotes(); setInterval(refreshQuotes, REFRESH_MS);
+</script>
+<script>
+// App instalable (PWA): solo si se sirve por https o localhost; en un archivo local no hace nada
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
 </script>
 </body>
 </html>
